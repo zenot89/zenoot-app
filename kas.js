@@ -518,31 +518,19 @@ function _kasInjectSheets() {
     </button>
     <button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('prive')">
       <div class="kas-tipe-icon"><i class="ti ti-user-dollar"></i></div>
-      <div>
-        <div class="kas-tipe-label">Ambil Prive</div>
-        <div class="kas-tipe-desc">Kas Usaha ke Kas Pribadi</div>
-      </div>
+      <div class="kas-tipe-label">Ambil Prive</div>
     </button>
     <button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('modal')">
       <div class="kas-tipe-icon"><i class="ti ti-building-store"></i></div>
-      <div>
-        <div class="kas-tipe-label">Setor Modal</div>
-        <div class="kas-tipe-desc">Kas Pribadi ke Kas Usaha</div>
-      </div>
+      <div class="kas-tipe-label">Setor Modal</div>
     </button>
     <button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('jurnal')">
       <div class="kas-tipe-icon"><i class="ti ti-pencil"></i></div>
-      <div>
-        <div class="kas-tipe-label">Jurnal Umum</div>
-        <div class="kas-tipe-desc">Koreksi & transfer akun</div>
-      </div>
+      <div class="kas-tipe-label">Jurnal Umum</div>
     </button>
     <button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('penarikan')">
       <div class="kas-tipe-icon"><i class="ti ti-cash-banknote"></i></div>
-      <div>
-        <div class="kas-tipe-label">Penarikan Tunai</div>
-        <div class="kas-tipe-desc">Kas/Bank ke Tunai</div>
-      </div>
+      <div class="kas-tipe-label">Penarikan Tunai</div>
     </button>
   </div>
 </div>
