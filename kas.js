@@ -355,6 +355,10 @@ document.getElementById('page-kas').innerHTML = `
     /* Ikon mini (29 Nov 2026): ikon/logo akun di pilihan akun, label picker, dan chip akun di jurnal */
     .akt-ico.mini { width: 20px; height: 20px; font-size: 11px; vertical-align: middle; }
     .akt-ico.mini .akt-emoji { font-size: 11px; }
+    .akt-ico.md { width: 28px; height: 28px; font-size: 15px; vertical-align: middle; }
+    .akt-ico.md .akt-emoji { font-size: 15px; }
+    /* Daftar pilihan akun (sheet Debit/Kredit & split): ikon ukuran penuh (36px) seperti di Kelola Akun, baris dirapatkan sedikit supaya tetap ringkas */
+    #kas-akun-picker-list .kas-akun-item { gap: 12px; padding-top: 8px; padding-bottom: 8px; }
     .kas-pk-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .akt-inisial { font-weight: 800; letter-spacing: -.3px; line-height: 1; }
     .akt-bankchip { font-family: var(--f); font-size: 11px; font-weight: 800; padding: 4px 8px; border: none; border-radius: 4px; color: #fff; cursor: pointer; }
@@ -1488,8 +1492,9 @@ function _kasLogoSiapkan(file) {   // gambar apa pun → PNG 96x96 (kotak: isi p
 function _kasPesanMigrasi2() { alert('Fitur ini butuh migrasi database dulu.\n\nJalankan zenoot-kelola-akun-2.sql di Supabase (SQL Editor), lalu muat ulang aplikasi.'); }
 function _kasAkunBukuAktif() { if (!_kasAkunBuku) _kasAkunBuku = (_kasBuku === 'pribadi') ? 'pribadi' : 'usaha'; return _kasAkunBuku; }
 function _kasUrutCmp(x, y) { return ((Number(x.urut) || 0) - (Number(y.urut) || 0)) || String(x.kode || '').localeCompare(String(y.kode || ''), undefined, { numeric: true }); }
-function _kasAkunIkonHtml(a, mini) {   // mini = true → ikon kecil (20px) untuk pilihan akun & chip jurnal
-  var ik = a.ikon || _KAS_IKON_DEF[a.kelompok] || 'wallet', mc = mini ? ' mini' : '';
+function _kasAkunIkonHtml(a, ukuran) {   // ukuran: kosong = penuh 36px (daftar), 'md' = 28px (label picker), true = mini 20px (chip jurnal)
+  var sz = ukuran === 'md' ? 'md' : (ukuran ? 'mini' : '');
+  var ik = a.ikon || _KAS_IKON_DEF[a.kelompok] || 'wallet', mc = sz ? ' ' + sz : '';
   if (String(ik).indexOf('logo:') === 0) {
     var lg = _KAS_LOGO[String(ik).slice(5)];
     if (lg && /^data:image\//.test(lg.gambar)) return '<span class="akt-ico akt-logo' + mc + '"><img src="' + lg.gambar + '" alt="' + _kasAkEsc(lg.nama) + '"></span>';
@@ -1498,7 +1503,7 @@ function _kasAkunIkonHtml(a, mini) {   // mini = true → ikon kecil (20px) untu
   var wr = (a.warna && /^#[0-9a-fA-F]{3,8}$/.test(a.warna)) ? a.warna : (_KAS_WARNA_DEF[a.kelompok] || '#888');
   var teksIk = String(ik), huruf = /^[A-Za-z0-9]{2,5}$/.test(teksIk);   // inisial (mis. BCA) → huruf tebal, ukuran menyesuaikan panjang
   var inner = _KAS_IKON_SET[ik] ? '<i class="ti ti-' + ik + '"></i>'
-    : (huruf ? '<span class="akt-inisial" style="font-size:' + (mini ? ({2: 9, 3: 8, 4: 7, 5: 6}[teksIk.length] || 7) : ({2: 14, 3: 12, 4: 10, 5: 9}[teksIk.length] || 10)) + 'px">' + _kasAkEsc(teksIk.toUpperCase()) + '</span>' : '<span class="akt-emoji">' + _kasAkEsc(ik) + '</span>');
+    : (huruf ? '<span class="akt-inisial" style="font-size:' + (sz === 'mini' ? ({2: 9, 3: 8, 4: 7, 5: 6}[teksIk.length] || 7) : sz === 'md' ? ({2: 12, 3: 10, 4: 9, 5: 8}[teksIk.length] || 9) : ({2: 14, 3: 12, 4: 10, 5: 9}[teksIk.length] || 10)) + 'px">' + _kasAkEsc(teksIk.toUpperCase()) + '</span>' : '<span class="akt-emoji">' + _kasAkEsc(ik) + '</span>');
   return '<span class="akt-ico' + mc + '" style="background:' + wr + '">' + inner + '</span>';
 }
 
@@ -1512,7 +1517,7 @@ function _kasAkunBadgeHtml(a, extraStyle) {
 function _kasSetPickerLabel(lbl, a) {
   if (!lbl) return;
   if (!a) { lbl.textContent = '\u2014 Pilih Akun \u2014'; lbl.style.color = 'var(--ink3)'; return; }
-  lbl.innerHTML = _kasAkunIkonHtml(a, true) + '<span class="kas-pk-txt">' + _kasAkEsc((a.kode ? a.kode + ' \u00b7 ' : '') + a.nama) + '</span>';
+  lbl.innerHTML = _kasAkunIkonHtml(a, 'md') + '<span class="kas-pk-txt">' + _kasAkEsc((a.kode ? a.kode + ' \u00b7 ' : '') + a.nama) + '</span>';
   lbl.style.color = '';
   lbl.style.display = 'inline-flex'; lbl.style.alignItems = 'center'; lbl.style.gap = '7px'; lbl.style.minWidth = '0';
 }
@@ -4191,7 +4196,7 @@ function kasSplitRenderRows() {
     return '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:10px">'
       + '<div style="flex:1;min-width:0">'
       + '<div class="kas-akun-picker kas-brimo-picker" style="margin-bottom:6px" onclick="kasSplitPickAkun(' + r.uid + ')">'
-      + '<span style="display:inline-flex;align-items:center;gap:7px;min-width:0;' + (akun ? 'color:var(--ink)' : 'color:var(--ink3)') + '">' + (akun ? _kasAkunIkonHtml(akun, true) : '') + '<span class="kas-pk-txt">' + _kasAkEsc(label) + '</span></span>'
+      + '<span style="display:inline-flex;align-items:center;gap:7px;min-width:0;' + (akun ? 'color:var(--ink)' : 'color:var(--ink3)') + '">' + (akun ? _kasAkunIkonHtml(akun, 'md') : '') + '<span class="kas-pk-txt">' + _kasAkEsc(label) + '</span></span>'
       + '<i class="ti ti-chevron-down" style="font-size:11px;margin-left:auto;flex-shrink:0"></i></div>'
       + '<input type="text" inputmode="numeric" class="kas-brimo-input" placeholder="Nominal"'
       + ' value="' + (r.nominal ? r.nominal.toLocaleString('id-ID') : '') + '"'
@@ -4251,7 +4256,7 @@ function kasSplitPickAkun(uid) {
         var s = saldoMap[a.id] || { d: 0, k: 0 };
         var label = (a.kode ? a.kode + ' \u00b7 ' : '') + a.nama;
         return '<div class="kas-akun-item" data-val="' + a.id + '" onclick="kasSplitAkunSelected(\'' + a.id + '\')">'
-          + _kasAkunIkonHtml(a, true) + '<span class="kas-akun-nama">' + label + '</span>'
+          + _kasAkunIkonHtml(a) + '<span class="kas-akun-nama">' + label + '</span>'
           + '<span class="kas-akun-saldo" style="color:var(--ok)">' + fmtRpFull(s.d - s.k) + '</span></div>';
       }).join('')
     : '<div class="kas-akun-empty">Gak ada akun Kas/Bank lain yang saldo-nya cukup (min. ' + fmtRpFull(butuh) + ')</div>';
@@ -4355,7 +4360,7 @@ function _kasAkunPickerRender(q, currentVal) {
       saldoHtml = '<span class="kas-akun-saldo" style="color:' + col + '">' + fmt + '</span>';
     }
     return '<div class="kas-akun-item' + (isActive ? ' active' : '') + '" data-val="' + a.id + '" onclick="kasAkunPickerSelectItem(this)">'
-      + _kasAkunIkonHtml(a, true) + '<span class="kas-akun-nama">' + label + '</span>' + saldoHtml + '</div>';
+      + _kasAkunIkonHtml(a) + '<span class="kas-akun-nama">' + label + '</span>' + saldoHtml + '</div>';
   }
 
   var html = '';
