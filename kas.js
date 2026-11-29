@@ -1193,6 +1193,8 @@ function kasGotoTab(tab) {
   var toolbar = document.getElementById('kas-jurnal-toolbar');
   if (toolbar) toolbar.style.display = tab === 'jurnal' ? 'flex' : 'none';
   if (tab === 'laporan') kasRenderLaporan();
+  // Balik ke Jurnal: gambar ulang dari data yang sudah ada (tanpa fetch) supaya ikon/logo yang baru diganti di Kelola Akun langsung tampil
+  if (tab === 'jurnal' && _kasJurnalAll && _kasJurnalAll.length) kasApplyFilter();
   if (tab === 'akun')    kasLoadAkun();
   if (tab === 'cashflow') kasRenderCashflowTab();
 }
@@ -1457,7 +1459,11 @@ function kasLogoMuat(paksa) {
       var rows = await dbGet('akun_logo', '&order=nama.asc');
       _KAS_LOGO = {}; rows.forEach(function(r) { _KAS_LOGO[r.id] = r; });
       _kasLogoSiap = true;
-    } catch(e) { _kasLogoSiap = false; _KAS_LOGO = {}; console.warn('akun_logo belum tersedia:', e && e.message); }
+    } catch(e) {
+      _kasLogoSiap = false; _KAS_LOGO = {}; console.warn('akun_logo belum tersedia:', e && e.message);
+      // Gagal karena jaringan/sesi (bukan tabel belum ada) → jangan diingat selamanya, panggilan berikutnya coba lagi
+      if (!/does not exist|schema cache|relation|404|not found/i.test(String(e && e.message))) _kasLogoMuatP = null;
+    }
     return _kasLogoSiap;
   })();
   return _kasLogoMuatP;
@@ -2863,9 +2869,11 @@ async function kasUpdateJurnal() {
 async function loadKasJurnal() {
   document.getElementById('kas-jurnal-tbody').innerHTML = `<tr><td colspan="9" style="color:var(--ink3);font-style:italic">Memuat...</td></tr>`;
   try {
+    // Galeri logo ikut dimuat di sini (bukan hanya di tab Kelola Akun): chip akun di tabel memakai logo, dan Jurnal adalah tab yang pertama dibuka
     const [jurnal, akun] = await Promise.all([
       dbGet('jurnal', '&order=tanggal.desc,created_at.desc'),
       dbGetAkun('&order=kode.asc'),
+      kasLogoMuat(),
     ]);
     _kasAkunMap = {};
     (akun || []).forEach(a => { _kasAkunMap[a.id] = a; });
@@ -3231,6 +3239,7 @@ async function _kasExecLaporan() {
     const [jurnal, akun] = await Promise.all([
       dbGet('jurnal', '&order=tanggal.asc,created_at.asc'),
       dbGetAkun('&order=kode.asc'),
+      kasLogoMuat(),   // Arus Kas memakai chip akun berlogo
     ]);
     _kasAkunMap = {};
     (akun || []).forEach(a => { _kasAkunMap[a.id] = a; });
