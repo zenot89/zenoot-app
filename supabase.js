@@ -1025,3 +1025,16 @@ function zIsDropship(p, supMap, masuk) {
   return false;
 }
 
+// ─── SKU DISCONTINUE (27 Nov 2026) ───────────────────────────
+// Tiga tahap hidup SKU: Aktif -> Discontinue (tidak diproduksi/di-restock lagi, sisa stok dijual habis, tetap bisa dipilih di Jurnal Penjualan)
+// -> Arsip (stok 0, hilang dari pilihan form). Discontinue = produk.kategori_produk 'discontinued' (+ produk.discontinue_tgl). SATU acuan: semua modul
+// memakai Z_KAT_DISCONTINUE / zIsDiscontinue / zDiscontinuePayload, jangan membandingkan teks 'discontinued' sendiri.
+var Z_KAT_DISCONTINUE = 'discontinued';
+function zIsDiscontinue(p) { return !!p && String(p.kategori_produk || '').toLowerCase() === Z_KAT_DISCONTINUE; }
+// Payload PATCH produk: true = tandai discontinue (tanggal hari ini), false = kembali Aktif
+function zDiscontinuePayload(on) {
+  var d = new Date();
+  var ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return on ? { kategori_produk: Z_KAT_DISCONTINUE, discontinue_tgl: ymd } : { kategori_produk: 'aktif', discontinue_tgl: null };
+}
+

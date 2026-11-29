@@ -315,6 +315,11 @@ async function smSimpanTambah() {
     alert('SKU ini bukan produk Produksi Sendiri. Barang supplier masuk lewat Hutang Barang > Barang Diterima.');
     return;
   }
+  // 27 Nov 2026: SKU Discontinue = tidak diproduksi lagi → konfirmasi lunak (tidak diblokir)
+  if (zIsDiscontinue(prod)) {
+    var lanjutDisc = await zConfirm('SKU ' + sku + ' berstatus Discontinue (tidak diproduksi lagi).\n\nTetap catat produksi?', { title: 'SKU Discontinue', ok: 'Tetap catat' });
+    if (!lanjutDisc) return;
+  }
 
   var btn = document.querySelector('#modal-sm-tambah .btn-primary');
   if (btn) { btn.textContent = 'Menyimpan...'; btn.disabled = true; }

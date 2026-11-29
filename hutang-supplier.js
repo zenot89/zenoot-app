@@ -1154,7 +1154,7 @@ async function hsLoadRestockPO() {
     Object.keys(masukMap).forEach(function(k) { sisaMap[k] = masukMap[k] - (keluarMap[k] || 0); });
 
     var produkMap = {};
-    (produkAll || []).filter(function(p) { return !p.arsip; }).forEach(function(p) {   // 21 Nov 2026: SKU arsip tidak ikut
+    (produkAll || []).filter(function(p) { return !p.arsip && !zIsDiscontinue(p); }).forEach(function(p) {   // 21 Nov 2026: SKU arsip tidak ikut; 27 Nov 2026: SKU discontinue juga tidak disarankan Re Stock
       var key = (p.sku_variasi || p.sku || '').trim().toUpperCase();
       if (key) produkMap[key] = p;
     });

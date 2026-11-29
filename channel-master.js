@@ -853,7 +853,7 @@ function _chpNpmHtml(c) {
 
 async function _chpLoadProduk() {
   try {
-    _chpProduk = await dbGet('produk', '&order=katalog.asc&kategori_produk=in.(aktif,clearance)');
+    _chpProduk = await dbGet('produk', '&order=katalog.asc&kategori_produk=in.(aktif,clearance,' + Z_KAT_DISCONTINUE + ')');
   } catch (e) {
     _chpProduk = await dbGet('produk', '&order=katalog.asc');
   }

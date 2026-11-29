@@ -197,6 +197,8 @@ var pageHintSet = (function() {
 var pageMap = {
   'dashboard':          { title:'Dashboard',          sub:'overview performa hari ini'     },
   'stok':               { title:'Stok Produk',         sub:'monitoring stok semua SKU'      },
+  'discontinue':        { title:'SKU Discontinue',     sub:'tidak diproduksi lagi — jual habis sisa stoknya',
+    hint:'<b>Tiga tahap SKU</b>: <b>Aktif</b> → <b>Discontinue</b> → <b>Arsip</b>.<br><br><b>Discontinue</b> = tidak akan diproduksi / di-restock lagi. Sisa stok tetap dijual dan SKU tetap bisa dipilih &amp; terbaca di Jurnal Penjualan. Di Stok Produk SKU ini pindah ke chip <b>Discontinue</b>, tidak ikut saran Re-Stock, dan otomatis muncul di Clearance Monitor.<br><br><b>Arsip</b> = stok sudah 0, disembunyikan dari semua pilihan; riwayat tetap utuh. Perkiraan habis = sisa ÷ kecepatan jual 30 hari.' },
   'restock':            { title:'Re-Stock',            sub:'daftar reorder per boss'        },
   'stok-masuk':         { title:'Jurnal Stock Masuk',  sub:'histori PO diterima & produksi sendiri' },
   'kas':                { title:'Kas & Jurnal',        sub:'pencatatan arus kas harian'     },

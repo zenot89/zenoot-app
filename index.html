@@ -69,6 +69,7 @@
     <div class="nav-group-body">
       <button class="nav-item" onclick="gotoPage('jurnal-penjualan',this)"><span class="ni-icon"><i class="ti ti-receipt"></i></span><span class="ni-label">Jurnal Penjualan</span></button>
       <button class="nav-item" onclick="gotoPage('stok',this)"><span class="ni-icon"><i class="ti ti-package"></i></span><span class="ni-label">Stok Produk</span></button>
+      <button class="nav-item" onclick="gotoPage('discontinue',this)"><span class="ni-icon"><i class="ti ti-ban"></i></span><span class="ni-label">Discontinue</span></button>
       <button class="nav-item" onclick="gotoPage('restock',this)"><span class="ni-icon"><i class="ti ti-refresh"></i></span><span class="ni-label">Re-Stock</span></button>
       <button class="nav-item" onclick="gotoPage('stok-masuk',this)"><span class="ni-icon"><i class="ti ti-truck-loading"></i></span><span class="ni-label">Jurnal Stock Masuk</span></button>
       <button class="nav-item" onclick="gotoPage('clearance-induk',this)"><span class="ni-icon"><i class="ti ti-tag"></i></span><span class="ni-label">Clearance Monitor</span></button>
@@ -163,6 +164,7 @@
   <div class="content">
     <div id="page-dashboard" class="page active"></div>
     <div id="page-stok" class="page"></div>
+    <div id="page-discontinue" class="page"></div>
     <div id="page-restock" class="page"></div>
     <div id="page-stok-masuk" class="page"></div>
     <div id="page-keuangan-pribadi" class="page"></div>
@@ -239,7 +241,7 @@
     var v = window.APP_BUILD;
     var scripts = [
       'dialog.js','rough-ui.js','supabase.js','app.js','periode-picker.js','dashboard.js',
-      'produk.js','stok.js','restock.js','stok-masuk.js','kas.js','keuangan-pribadi.js','gadag.js',
+      'produk.js','stok.js','discontinue.js','restock.js','stok-masuk.js','kas.js','keuangan-pribadi.js','gadag.js',
       'jurnal-penjualan.js','produk-terjual.js',
       'channel-master.js',
       'shopee-auth.js','shopee-sync.js','networth.js',

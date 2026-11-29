@@ -122,6 +122,8 @@ document.getElementById('page-produk').innerHTML = `
     <!-- [30 Sep 2026] Tombol "Dropship" dihapus: pilihan Dropship/Reseller sekarang jadi toggle di dalam modal Edit Supplier (khusus supplier berjenis Dropship + Reseller) -->
     <button class="produk-btn-pill produk-btn-ghost" id="produk-btn-exp" onclick="produkExportTerpilih()" style="opacity:.4" disabled><i class="ti ti-download"></i> Export</button>
     <button class="produk-btn-pill produk-btn-ghost" id="produk-btn-arsipkan" onclick="produkArsipkanTerpilih()" style="opacity:.4" disabled><i class="ti ti-archive"></i> Arsipkan</button>
+    <button class="produk-btn-pill produk-btn-ghost" id="produk-btn-disc" onclick="produkDiscontinueTerpilih()" style="opacity:.4" disabled><i class="ti ti-ban"></i> Discontinue</button>
+    <button class="produk-btn-pill produk-btn-ghost" id="produk-btn-aktif" onclick="produkAktifkanTerpilih()" style="opacity:.4;display:none" disabled><i class="ti ti-arrow-back-up"></i> Aktifkan lagi</button>
     <button class="produk-btn-pill produk-btn-ghost" id="produk-btn-pulihkan" onclick="produkPulihkanTerpilih()" style="opacity:.4;display:none" disabled><i class="ti ti-arrow-back-up"></i> Pulihkan</button>
     <button class="produk-btn-pill produk-btn-danger" id="produk-btn-hapus" onclick="produkHapusTerpilih()" style="opacity:.4" disabled><i class="ti ti-trash"></i> Hapus</button>
     <button class="produk-btn-pill produk-btn-cancel" id="produk-btn-done" onclick="produkExitEditMode()">Batalkan</button>
@@ -279,6 +281,11 @@ function produkPaintArsipUi() {
   var ba = document.getElementById('produk-btn-arsipkan'), bp = document.getElementById('produk-btn-pulihkan');
   if (ba) ba.style.display = _produkLihatArsip ? 'none' : '';
   if (bp) bp.style.display = _produkLihatArsip ? '' : 'none';
+  // 27 Nov 2026: Discontinue (SKU masih aktif dijual-habis) — "Aktifkan lagi" hanya muncul kalau memang ada SKU discontinue
+  var bd = document.getElementById('produk-btn-disc'), bk = document.getElementById('produk-btn-aktif');
+  var adaDisc = _produkAll.some(function(r) { return !r.arsip && zIsDiscontinue(r); });
+  if (bd) bd.style.display = _produkLihatArsip ? 'none' : '';
+  if (bk) bk.style.display = (!_produkLihatArsip && adaDisc) ? '' : 'none';
   var v = document.getElementById('pstat-varian');
   if (v && v.nextElementSibling) v.nextElementSibling.textContent = _produkLihatArsip ? 'SKU diarsipkan' : 'SKU aktif';
 }
@@ -351,6 +358,59 @@ async function produkPulihkanTerpilih() {
     alert('Gagal memulihkan: ' + ((err && err.message) || err) + '\n\nSebagian SKU mungkin sudah pulih — periksa tampilan Arsip.');
     _produkApplyView();
   }
+}
+
+// ── DISCONTINUE (27 Nov 2026) ─────────────────────────────────
+// SKU yang tidak akan diproduksi lagi: produk.kategori_produk = 'discontinued' + produk.discontinue_tgl (helper zDiscontinuePayload / zIsDiscontinue di supabase.js).
+// SKU tetap tampil di Kelola Produk (HPP & supplier masih perlu diurus) dengan tanda Discontinue; ringkasan & arsipnya ada di halaman Discontinue.
+function _produkDiscTag(row) {
+  return zIsDiscontinue(row) ? ' <span style="font-size:10px;font-weight:700;color:var(--warn);border:1.5px solid var(--warn);border-radius:3px;padding:1px 5px;margin-left:6px;white-space:nowrap">Discontinue</span>' : '';
+}
+function _produkDiscKatTag(rows) {
+  var n = rows.filter(zIsDiscontinue).length;
+  if (!n) return '';
+  return ' · <span style="color:var(--warn);font-weight:700">' + (n === rows.length ? 'Discontinue' : n + ' Discontinue') + '</span>';
+}
+async function _produkSetDiscontinue(rows, on) {
+  var payload = zDiscontinuePayload(on);
+  try {
+    for (var i = 0; i < rows.length; i++) {
+      await dbUpdate('produk', rows[i].id, payload);
+      Object.assign(rows[i], payload);
+    }
+    _produkSelected = {};
+    produkMarkDirty();
+    _produkApplyView();
+  } catch (err) {
+    produkMarkDirty();
+    var msg = (err && err.message) || String(err);
+    alert('Gagal mengubah status: ' + msg + (/discontinue_tgl/i.test(msg) ? '\n\nKolom belum ada — jalankan zenoot-discontinue.sql di Supabase dulu.' : '') + '\n\nSebagian SKU mungkin sudah berubah — periksa daftar.');
+    _produkApplyView();
+  }
+}
+async function produkDiscontinueTerpilih() {
+  var ids = Object.keys(_produkSelected).map(Number);
+  if (!ids.length) return;
+  var rows = _produkData.filter(function(r) { return ids.indexOf(r.id) >= 0 && !zIsDiscontinue(r); });
+  if (!rows.length) { alert('SKU yang dipilih sudah semuanya berstatus Discontinue.'); return; }
+  var lain = rows.filter(function(r) { return (r.kategori_produk || 'aktif') !== 'aktif'; });
+  var ok = await zConfirm('Tandai ' + rows.length + ' SKU sebagai Discontinue?\n' + rows.slice(0, 6).map(function(r) { return r.sku_variasi; }).join(', ') + (rows.length > 6 ? ', …' : '')
+    + (lain.length ? '\n\n' + lain.length + ' SKU berkategori lain (mis. ' + lain[0].kategori_produk + ') — kategorinya akan diganti jadi Discontinue.' : '')
+    + '\n\nSKU tidak lagi muncul di daftar utama Stok Produk dan saran Re-Stock, tapi tetap bisa dipilih & terbaca di Jurnal Penjualan. Sisa stok dipantau di halaman Discontinue.',
+    { title: 'Tandai Discontinue', ok: 'Tandai' });
+  if (!ok) return;
+  await _produkSetDiscontinue(rows, true);
+}
+async function produkAktifkanTerpilih() {
+  var ids = Object.keys(_produkSelected).map(Number);
+  if (!ids.length) return;
+  var rows = _produkData.filter(function(r) { return ids.indexOf(r.id) >= 0 && zIsDiscontinue(r); });
+  if (!rows.length) { alert('Tidak ada SKU Discontinue di pilihan ini.'); return; }
+  var ok = await zConfirm('Kembalikan ' + rows.length + ' SKU ke Aktif?\n' + rows.slice(0, 6).map(function(r) { return r.sku_variasi; }).join(', ') + (rows.length > 6 ? ', …' : '')
+    + '\n\nSKU kembali ikut daftar utama Stok Produk, saran Re-Stock, dan peringatan stok kritis.',
+    { title: 'Kembalikan ke Aktif', ok: 'Kembalikan' });
+  if (!ok) return;
+  await _produkSetDiscontinue(rows, false);
 }
 
 // ─── STATE EXPAND & SELECT ────────────────────────────────────
@@ -1154,7 +1214,7 @@ function renderProduk(data) {
     // Baris katalog (header grup): nama bold + jumlah varian; tiap kolom harga = rentang min–maks seluruh varian, kolom sistem = berapa varian yang aktif
     const katCell = `<div style="line-height:1.2">
       <div style="font-size:14px;font-weight:700">${kat}</div>
-      <div style="font-size:11px;color:var(--ink3);margin-top:2px">${rows.length} varian</div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:2px">${rows.length} varian${_produkDiscKatTag(rows)}</div>
     </div>`;
     const hk = rows.map(_produkHargaKolom);
     const katCells = ''
@@ -1203,12 +1263,12 @@ function renderProduk(data) {
             <td style="text-align:center;padding:6px 4px">
               <input type="checkbox" ${checked} data-id="${row.id}" onchange="produkToggleSelect(${row.id},this.checked)" style="cursor:pointer">
             </td>
-            <td style="padding-left:24px"><b>${row.sku_variasi}</b></td>
+            <td style="padding-left:24px"><b>${row.sku_variasi}</b>${_produkDiscTag(row)}</td>
             ${varCells}
           </tr>`;
         } else {
           html += `<tr data-kat="${kat}" style="background:var(--cream)">
-            <td style="padding-left:24px"><b>${row.sku_variasi}</b></td>
+            <td style="padding-left:24px"><b>${row.sku_variasi}</b>${_produkDiscTag(row)}</td>
             ${varCells}
           </tr>`;
         }
@@ -1249,7 +1309,7 @@ function produkUpdateSelectBar() {
   const count = Object.keys(_produkSelected).length;
   const lbl   = document.getElementById('produk-select-count');
   if (lbl) lbl.textContent = count + ' dipilih';
-  ['produk-btn-hapus','produk-btn-hpp','produk-btn-sis','produk-btn-sup','produk-btn-exp','produk-btn-arsipkan','produk-btn-pulihkan'].forEach(function(id) {
+  ['produk-btn-hapus','produk-btn-hpp','produk-btn-sis','produk-btn-sup','produk-btn-exp','produk-btn-arsipkan','produk-btn-pulihkan','produk-btn-disc','produk-btn-aktif'].forEach(function(id) {
     var b = document.getElementById(id);
     if (!b) return;
     b.disabled     = count === 0;

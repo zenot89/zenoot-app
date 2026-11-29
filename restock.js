@@ -279,6 +279,9 @@ async function loadRestock() {
       if (!p) return;
       // Dropship = barang tidak disetok (dikirim supplier saat ada order) → tidak pernah masuk daftar Re-Stock
       if (zIsDropship(p, dsSupMap, _masukMap[sku])) return;
+      // 27 Nov 2026: SKU Discontinue tidak pernah disarankan di-restock (mode Kritis sudah menyaring semua non-aktif; ini menutup mode biasa).
+      // Hanya 'discontinued' yang disaring di sini — kategori lain (mis. clearance) perilakunya tidak diubah.
+      if (zIsDiscontinue(p)) return;
       // ── Filter Mode Kritis: fast + hari_sisa ≤ lead_time (identik dashboard.js) ──
       if (isKritisMode) {
         const bossK2   = (p.boss || '').trim().toUpperCase();

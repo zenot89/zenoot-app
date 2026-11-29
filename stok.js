@@ -438,6 +438,7 @@ document.getElementById('page-stok').innerHTML = `
       <button class="stok-tab-btn" data-tab="dead"   onclick="stokTabStatus('dead')">🔴 Dead</button>
       <button class="stok-tab-btn" data-tab="zombie" onclick="stokTabStatus('zombie')">⚫ Zombie</button>
       <button class="stok-tab-btn" data-tab="habis"  onclick="stokTabStatus('habis')">💀 Habis</button>
+      <button class="stok-tab-btn" id="stok-tab-disc" data-tab="discontinue" onclick="stokTabStatus('discontinue')" style="display:none">🚫 Discontinue</button>
     </div>
 
     <div id="stok-main-row"><div id="stok-tbl-wrap"><table class="tbl">
@@ -724,7 +725,7 @@ function stokRenderSummary() {
   var nilai  = { fast:0, slow:0, dead:0, zombie:0 }; // habis selalu 0 (sisa=0)
 
   _stokAllData.forEach(function(r) {
-    if (r.dropship) return;   // dropship tidak punya stok → tidak ikut ringkasan inventory
+    if (r.dropship || zIsDiscontinue(r)) return;   // dropship tidak punya stok; SKU discontinue punya chip sendiri (bukan "mangkrak" yang tak terurus)
     var vel = _stokVelocity(r.sales7, r.sales30, r.sales90);
     var sisa = Math.max(0, r.sisa || 0);
     if (r.sisa <= 0) {
@@ -795,6 +796,14 @@ function stokRenderSummary() {
       '<span style="color:var(--ink3)">' + counts.habis + ' SKU</span>' +
     '</div>';
   }
+  var dst = _stokDiscStat();
+  if (dst.n > 0) {
+    chips += '<div style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer" onclick="stokTabStatus(\'discontinue\')">' +
+      '<span style="width:8px;height:8px;border-radius:2px;background:var(--ink3);flex-shrink:0"></span>' +
+      '<span style="color:var(--ink2);font-weight:600">🚫 Discontinue</span>' +
+      '<span style="color:var(--ink3)">' + dst.n + ' SKU · ' + fmtRp(dst.nilai) + ' (tidak dihitung di atas)</span>' +
+    '</div>';
+  }
   chips += '</div>';
 
   var cards = document.getElementById('stok-summary-cards');
@@ -824,7 +833,7 @@ function _stokRenderRekomendasi() {
   var byKatalog = {}; // katalog -> [{sku, sisa, nilai}]
   _stokAllData.forEach(function(r) {
     var sisa = r.sisa || 0;
-    if (sisa <= 0) return;
+    if (sisa <= 0 || zIsDiscontinue(r)) return;   // SKU discontinue sudah ditangani di halaman Discontinue
     var vel = _stokVelocity(r.sales7, r.sales30, r.sales90);
     if (vel !== 'dead' && vel !== 'zombie') return;
     var kat = r.katalog || '—';
@@ -903,7 +912,16 @@ var _stokStatusPillMeta = {
   dead:   { dot: '🔴', label: 'Dead'   },
   zombie: { dot: '⚫', label: 'Zombie' },
   habis:  { dot: '💀', label: 'Habis'  },
+  discontinue: { dot: '🚫', label: 'Discontinue' },
 };
+
+// 27 Nov 2026: SKU Discontinue (tidak diproduksi lagi) disembunyikan dari daftar utama & ringkasan sehat/mangkrak; muncul lewat chip "Discontinue (n)".
+// Panel Nilai Stok per Supplier tetap menghitung semuanya (modalnya masih nyata). Pengelolaan lengkap ada di halaman Discontinue.
+function _stokDiscStat() {
+  var n = 0, nilai = 0;
+  (_stokAllData || []).forEach(function(r) { if (zIsDiscontinue(r)) { n++; nilai += r.nilai_stok || 0; } });
+  return { n: n, nilai: nilai };
+}
 
 function stokTabStatus(tab) {
   _filterStatusTab = tab === 'all' ? null : tab;
@@ -923,6 +941,8 @@ function filterStok() {
   const filtered = _stokAllData.filter(r => {
     if (_filterBoss    && (r.boss    || '') !== _filterBoss)    return false;
     if (_filterKatalog && (r.katalog || '') !== _filterKatalog) return false;
+    // SKU Discontinue hanya tampil di chip Discontinue; di tab lain disembunyikan
+    if (zIsDiscontinue(r) !== (_filterStatusTab === 'discontinue')) return false;
     // Tab status filter — velocity adalah sifat produk, bukan kondisi stok
     if (_filterStatusTab) {
       const sisa = r.sisa;
@@ -1293,6 +1313,12 @@ async function simpanStok() {
   var prod = _produkForStok.find(function(p) {
     return (p.sku_variasi || '').toUpperCase() === sku.toUpperCase();
   });
+
+  // 27 Nov 2026: SKU Discontinue = tidak diproduksi lagi → konfirmasi lunak (tidak diblokir; bisa jadi koreksi/retur)
+  if (!_stokEditMode && zIsDiscontinue(prod)) {
+    var lanjutDisc = await zConfirm('SKU ' + sku + ' berstatus Discontinue (tidak diproduksi lagi).\n\nTetap tambah stok?', { title: 'SKU Discontinue', ok: 'Tetap tambah' });
+    if (!lanjutDisc) return;
+  }
 
   // 17 Nov 2026: sumber supplier cadangan (P.O) → stok masuk + bon belum lunas ke supplier itu
   if (!_stokEditMode) {
@@ -2175,14 +2201,23 @@ function _miId(type) {
 // dengan TIDAK ADA chip yang aktif, bukan chip "Semua" terpisah. Tap ulang chip yang
 // lagi aktif = deselect balik ke Semua.
 function _stokRenderStatusTabs() {
+  // Chip Discontinue (27 Nov 2026): hanya tampil kalau ada SKU discontinue (atau sedang dipilih), dengan jumlahnya
+  var disc = _stokDiscStat();
+  var showDisc = disc.n > 0 || _filterStatusTab === 'discontinue';
+  var tabD = document.getElementById('stok-tab-disc');
+  if (tabD) {
+    tabD.textContent = '🚫 Discontinue (' + disc.n + ')';
+    tabD.style.display = showDisc ? '' : 'none';
+  }
   var wrap = document.getElementById('stok-status-tabs-mobile');
   if (!wrap) return;
 
   var order = ['fast', 'slow', 'dead', 'zombie', 'habis'];
+  if (showDisc) order.push('discontinue');
   var html = order.map(function(key) {
     var meta   = _stokStatusPillMeta[key];
     var active = _filterStatusTab === key;
-    return '<button type="button" class="stok-chip-tab' + (active ? ' active' : '') + '" data-val="' + key + '">' + meta.dot + ' ' + meta.label + '</button>';
+    return '<button type="button" class="stok-chip-tab' + (active ? ' active' : '') + '" data-val="' + key + '">' + meta.dot + ' ' + meta.label + (key === 'discontinue' ? ' (' + disc.n + ')' : '') + '</button>';
   }).join('');
   wrap.innerHTML = html;
 
@@ -2269,6 +2304,8 @@ function stokOpenSub(type, e) {
       { val: 'zombie',label: '⚫ Zombie — gak gerak 90hr' },
       { val: 'habis', label: '💀 Habis' },
     ];
+    var discOpt = _stokDiscStat();
+    if (discOpt.n > 0 || _filterStatusTab === 'discontinue') opsi.push({ val: 'discontinue', label: '🚫 Discontinue (' + discOpt.n + ') — tidak diproduksi lagi' });
   }
 
   var currVal = type === 'boss' ? _filterBoss : type === 'katalog' ? _filterKatalog : _filterStatusTab;
