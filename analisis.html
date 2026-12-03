@@ -608,47 +608,33 @@
   html.zan-phone .ph-main{ gap:10px; }
   html.zan-phone #phTableCard .pricelist-scroll{ max-height:60vh; }
   html.zan-phone .ph-title{ font-size:18px; }
-  /* ===== Smart ROAS (2 Des 2026) — tiruan workbook "Smart Price-ROAS Burhanmology": sel hijau = input, abu muda = data income, abu = hasil ===== */
-  #page-smartroas.active{ animation:zanPageIn .16s ease-out; }
-  .sr-wrap{ max-width:1100px; }
-  .sr-tabs{ display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+  /* ===== Smart ROAS (3 Des 2026) — tabel SKU di kiri, "Sumber data" otomatis di kanan (pola sama dengan Proyeksi Harga) ===== */
+  #page-smartroas.active{ display:flex; flex-direction:row; gap:14px; align-items:stretch; height:calc(100vh - 130px); min-height:420px; animation:zanPageIn .16s ease-out; }
+  .sr-main{ flex:1 1 auto; min-width:0; min-height:0; display:flex; flex-direction:column; gap:12px; }
+  .sr-main > .card{ margin-bottom:0; }
+  .sr-tblcard{ flex:1; min-height:0; display:flex; flex-direction:column; }
+  .sr-scroll{ flex:1; min-height:0; overflow:auto; }
+  .sr-scroll thead th{ position:sticky; top:0; z-index:2; background:#F3F3F3; }
+  .sr-side{ flex:0 0 310px; min-height:0; display:flex; flex-direction:column; gap:12px; overflow-y:auto; }
+  .sr-side > .card{ margin-bottom:0; }
+  .sr-tabs{ display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
   .sr-tab{ font-family:inherit; font-size:13px; font-weight:700; padding:8px 16px; border:1px solid var(--ink); border-radius:4px; background:#E2E2E2; color:var(--ink); cursor:pointer; }
   .sr-tab:hover{ background:#D0D0D0; }
   .sr-tab.active{ background:#156b3c; border-color:#156b3c; color:#fff; }
-  .sr-grid{ border:1px solid #BDBDBD; background:#fff; font-size:13px; }
-  .sr-grid.sr-gap{ margin-top:14px; }
-  .sr-row{ display:grid; grid-template-columns:minmax(150px,240px) minmax(130px,200px) minmax(0,1fr); border-bottom:1px solid #D9D9D9; }
-  .sr-row:last-child, .sr-drow:last-child{ border-bottom:0; }
-  .sr-c{ padding:7px 10px; border-right:1px solid #D9D9D9; min-width:0; display:flex; align-items:center; }
-  .sr-c:last-child{ border-right:0; }
-  .sr-h .sr-c{ font-weight:800; justify-content:center; background:#F3F3F3; }
-  .sr-k{ color:var(--ink-soft); line-height:1.45; }
-  .sr-b{ font-weight:800; }
-  .sr-in{ background:#D9EAD3; } .sr-dat{ background:#EFEFEF; }
-  .sr-out{ background:#D9D9D9; justify-content:center; font-weight:800; }
-  .sr-c input{ width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--ink); font-family:'JetBrains Mono',monospace; font-size:14px; text-align:right; padding:0; }
-  .sr-c input:focus{ box-shadow:inset 0 -2px 0 #156b3c; }
-  .sr-pct{ display:flex; width:100%; align-items:center; } .sr-pct i{ font-style:normal; color:var(--ink-soft); margin-left:4px; }
-  .sr-val{ font-family:'JetBrains Mono',monospace; font-size:15px; } .sr-mut{ color:var(--ink-soft); font-size:12px; }
-  /* sheet DATA (Laporan Penghasilan Shopee) */
-  .sr-drow{ display:grid; grid-template-columns:240px minmax(0,1fr) 130px 140px 110px 110px; border-bottom:1px solid #E5E5E5; }
-  .sr-drow .sr-c{ padding:5px 10px; border-right:0; }
-  .sr-dB input[type=text], .sr-dB input[type=date]{ text-align:left; }
-  .sr-dC, .sr-dD, .sr-dE, .sr-dF{ justify-content:flex-end; }
-  .sr-dt .sr-c{ font-size:15px; font-weight:700; padding-top:10px; padding-bottom:10px; }
-  .sr-dor .sr-c{ background:#FF6600; color:#fff; font-weight:800; font-size:14px; }
-  .sr-d1 .sr-c{ background:#A5A5A5; font-weight:800; }
-  .sr-d2 .sr-c{ background:#E7E6E6; }
-  /* HP: tabel jadi daftar 2 kolom (label | nilai), keterangan turun ke bawah label — tanpa geser kiri-kanan */
-  html.zan-phone .sr-row{ grid-template-columns:minmax(0,1fr) minmax(110px,44%); }
-  html.zan-phone .sr-row > .sr-c:nth-child(3){ grid-column:1 / -1; border-right:0; border-top:1px dashed #E5E5E5; padding-top:4px; font-size:12px; }
-  html.zan-phone .sr-h > .sr-c:nth-child(3){ display:none; }
-  html.zan-phone .sr-row > .sr-c:nth-child(3):empty{ display:none; }
-  html.zan-phone .sr-drow{ display:flex; }
-  html.zan-phone .sr-drow .sr-c:empty{ display:none; }
-  html.zan-phone .sr-dA, html.zan-phone .sr-dB{ flex:1 1 auto; min-width:0; }
-  html.zan-phone .sr-dC, html.zan-phone .sr-dD{ flex:0 0 125px; }
-  html.zan-phone .sr-dE, html.zan-phone .sr-dF{ flex:0 0 80px; }
+  .sr-harga{ width:112px; text-align:right; font-family:'JetBrains Mono',monospace; font-size:14px; padding:5px 8px; border:1px solid var(--ink); border-radius:4px; background:#fff; color:var(--ink); }
+  .sr-harga::placeholder{ color:var(--ink-soft); font-family:inherit; }
+  .sr-sr{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); }
+  .sr-sl{ display:flex; flex-direction:column; align-items:flex-start; gap:3px; font-size:13px; }
+  .sr-sv{ font-family:'JetBrains Mono',monospace; font-size:15px; font-weight:700; white-space:nowrap; }
+  html.zan-phone #page-smartroas.active{ flex-direction:column; height:auto; min-height:0; }
+  html.zan-phone .sr-main{ gap:10px; }
+  html.zan-phone .sr-tblcard{ flex:none; }
+  html.zan-phone .sr-scroll{ overflow-x:hidden; }
+  html.zan-phone .sr-side{ flex:none; overflow:visible; }
+  html.zan-phone .sr-h-n, html.zan-phone .sr-h-s{ display:none; }
+  html.zan-phone .sr-tblcard{ padding:8px; }
+  html.zan-phone .sr-scroll .ca-table th, html.zan-phone .sr-scroll .ca-table td{ padding:8px 5px; font-size:13px; }
+  html.zan-phone .sr-harga{ width:82px; font-size:13px; padding:5px 6px; }
   .pl-pop{ display:flex; flex-direction:column; gap:clamp(6px,1.2vh,12px); }
   .pl-pop-h, .pl-backdrop[hidden]{ display:none; }   /* flat: tanpa scroll — ukuran baris/kartu mengecil mengikuti tinggi layar */
   #pricelistParams .card{ margin-bottom:0; padding:clamp(8px,1.5vh,14px) 14px; }
@@ -6608,6 +6594,7 @@ document.getElementById('btnSimpanRekap').addEventListener('click', async ()=>{ 
   REKAP_METRICS.forEach(m=>{ snapshot[m.key] = M[m.key]; });
   snapshot.adminLayananBreakdown = state.incomeFile ? {...state.incomeFile.adminLayananBreakdown} : null;
   snapshot.biayaIsiSaldo = state.incomeFile ? state.incomeFile.biayaIsiSaldo : null;
+  snapshot.setRoas = setRoasNum();   // [3 Des 2026] Set ROAS yang aktif saat bulan ini disimpan → Smart ROAS memasangkannya dengan ROAS Aktual bulan yang sama (toleransi)
   snapshot.orderCount = M.hppCalc.orderCount;
   snapshot.missingHpp = M.hppCalc.missingHpp||0; snapshot.unmatchedReleased = M.hppCalc.unmatchedReleased||0;
   // [4 Okt 2026] catatan bulan acuan porsi omset yang dipakai (info saja; angka Operasional-nya sendiri sudah terkunci di snapshot.operasional)
@@ -8182,222 +8169,159 @@ function phRefresh(keepSettings){
   }
 }
 
-/* ================= PAGE: SMART ROAS (2 Des 2026) =================
-   TIRUAN PERSIS workbook "Smart Price-ROAS Burhanmology" (Google Sheets): 4 sheet SMART ROAS / SMART PRICE / DATA TRAINING / DATA.
-   Sheet HELPER (tersembunyi di workbook) = srCalc() di bawah, rumusnya disalin apa adanya (BELUM ada perubahan/penyempurnaan — dibahas belakangan).
-   Semua angka diketik manual seperti di sheet (kolom hijau = input, abu muda = diambil dari data income, abu = hasil hitung).
-   Data disimpan PER TOKO (key 'zenootAnalisis.smartRoas', hanya selisih dari angka contoh di workbook). Galat Sheets (#DIV/0!) ditiru lewat NaN: merambat, tampil "-". */
-const SR_DEF = {
-  sr:   { hpp:50000, harga:110000 },
-  sp:   { hpp:50000, roas:10 },
-  dt:   { b2:4662814, b3:-427183, b4:-233140, b5:-325198, b6:-117457, b7:0, b8:0, b9:0.1, b10:0.07, b11:0.025, f1:7, f2:5 },
-  data: { B6:'zenootsweater', B7:'2026-11-01', B8:'2026-11-30' }
-};
-// sheet DATA = Laporan Penghasilan Shopee: [baris, tingkat ('A' judul-kelompok | 'B' rincian), label, kolom nilai ('D' untuk A, 'C' untuk B, null = tanpa nilai), nilai contoh]
-const SR_DATA_ROWS =
-[
-  [11, "A", "1. Total Pendapatan", "D", 4662814],
-  [12, "A", "Subtotal Pesanan", "D", 4918236],
-  [13, "B", "Harga Asli Produk", "C", 5035848],
-  [14, "B", "Jumlah Pengembalian Dana ke Pembeli", "C", -117612],
-  [15, "A", "Voucher & Subsidi", "D", -255422],
-  [16, "B", "Voucher disponsor oleh Penjual", "C", -225000],
-  [17, "B", "Cashback Koin disponsori Penjual", "C", 0],
-  [18, "B", "Diskon Produk dari Shopee", "C", 4906],
-  [19, "B", "Voucher co-fund disponsor oleh Penjual", "C", -35328],
-  [20, "B", "Cashback Koin Co-fund disponsori Penjual", "C", 0],
-  [21, "A", "2. Total Pengeluaran", "D", -1421698],
-  [22, "A", "Total Biaya Pengiriman", "D", 0],
-  [23, "B", "Ongkir Dibayar Pembeli", "C", 17000],
-  [24, "B", "Ongkir yang Diteruskan oleh Shopee ke Jasa Kirim", "C", -385900],
-  [25, "B", "Diskon Ongkir Ditanggung Jasa Kirim", "C", 0],
-  [26, "B", "Gratis Ongkir dari Shopee", "C", 368900],
-  [27, "B", "Ongkos Kirim Pengembalian Barang", "C", 0],
-  [28, "B", "Kembali ke Biaya Pengiriman Pengirim", "C", 0],
-  [29, "B", "Pengembalian Biaya Kirim", "C", 0],
-  [30, "A", "Biaya Platform", "D", -427183],
-  [31, "B", "Biaya Administrasi", "C", -384683],
-  [32, "B", "Biaya Proses Pesanan", "C", -42500],
-  [33, "A", "Biaya Gratis Ongkir XTRA", "D", -233140],
-  [34, "B", "Biaya Gratis Ongkir XTRA - Ukuran Biasa (Kategori F)", "C", -233140],
-  [35, "A", "Biaya Layanan", "D", -325198],
-  [36, "B", "Biaya Transaksi", "C", -14608],
-  [37, "B", "Biaya Layanan Shopee Video XTRA", "C", -7505],
-  [38, "B", "Biaya Layanan Promo XTRA+", "C", -303085],
-  [39, "A", "Biaya Promosi", "D", -436177],
-  [40, "B", "Biaya Kampanye", "C", -9590],
-  [41, "B", "Biaya Komisi AMS", "C", -107867],
-  [42, "B", "Biaya Isi Saldo Otomatis (dari Penghasilan)", "C", -318720],
-  [43, "A", "Biaya Lainnya", "D", 0],
-  [44, "B", "Biaya Program Hemat Biaya Kirim", "C", 0],
-  [45, "B", "Premi", "C", 0],
-  [46, "A", "Pajak", "D", 0],
-  [47, "B", "PPh 22", "C", 0],
-  [49, "A", "3. Total yang Dilepas", "D", 3241116],
-  [51, "A", "Nilai Lainnya", null, null],
-  [52, "A", "Promo Gratis Ongkir dari Penjual", "D", 0]
-];
-SR_DATA_ROWS.forEach(r=>{ if(r[3]) SR_DEF.data[r[3]+r[0]] = r[4]; });
-const SR_TABS = [['roas','SMART ROAS'], ['price','SMART PRICE'], ['train','DATA TRAINING'], ['data','DATA']];
+/* ================= PAGE: SMART ROAS (3 Des 2026) =================
+   Mesin "Smart Price-ROAS Burhanmology", tapi SEMUA angka datang otomatis dari data yang sudah ada — TIDAK ada input ulang data income:
+     Admin & layanan  = phAdminSource(): Proyeksi RKS bulan berjalan → RKS Overview (Rekap bulan terakhir) → Setting. Angka ini = jumlah rasio
+                        Platform + XTRA + Layanan + Promosi (tanpa Isi Saldo) + Lainnya + Pajak di workbook (Pendapatan − Penghasilan, ÷ Pendapatan).
+     Operasional/NPM  = sama dengan Proyeksi Harga (hasil Edit yang tersimpan di sana, kalau tidak ada: Setting).   Program Tambahan = Setting › Buffer (Lainnya) %.
+     ROAS Aktual      = ROAS Aktual RKS Overview (Rekap bulan terakhir).   ROAS Set Up = Set ROAS yang ikut tersimpan di Rekap bulan itu (cadangan: Setting sekarang).
+     Toleransi        = (Set Up − Aktual) ÷ Set Up.   SKU & HPP = Channel (phRows).   Harga Jual = SATU penyimpanan dengan Proyeksi Harga (phStore().h).
+   Rumus (dari workbook):  BIAYA = Admin + Operasional + NPM + Program;  GPM = (Harga − HPP) ÷ Harga;  ACOS = GPM − BIAYA;  ROAS aktual = 1 ÷ ACOS;
+                           ROAS dipasang = ROAS aktual ÷ (1 − Toleransi).   Kebalikannya (SMART PRICE): ROAS aktual = ROAS × (1 − Toleransi);  GPM = BIAYA + 1 ÷ ROAS aktual;
+                           Harga = ROUNDUP(HPP ÷ (1 − GPM), −2).
+   Satu-satunya yang disimpan di sini: ROAS Seller Center yang diubah manual di tab SMART PRICE (per toko, key 'zenootAnalisis.smartRoas'). */
 const _sr = { ready:false, tab:'roas', store:null };
-
 function srStore(){
   if(_sr.store) return _sr.store;
   let o = null;
   try{ o = JSON.parse(zLS.getItem(tk('zenootAnalisis.smartRoas'))||'null'); }catch(e){}
-  _sr.store = (o && typeof o==='object') ? o : {};
+  _sr.store = { roas: (o && phPos(o.roas)!==null) ? Number(o.roas) : null };
   return _sr.store;
 }
 function srSave(){ try{ zLS.setItem(tk('zenootAnalisis.smartRoas'), JSON.stringify(srStore())); }catch(e){} }
-function srVal(sheet, key){ const o = srStore()[sheet]; return (o && Object.prototype.hasOwnProperty.call(o, key)) ? o[key] : SR_DEF[sheet][key]; }   // null = sel dikosongkan
-function srSet(sheet, key, v){ const s = srStore(); (s[sheet] = s[sheet] || {})[key] = v; srSave(); }
-function srEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function srTarget(k){ const saved = phNum(phStore().t[k]); return saved!==null ? { v:saved, src:'tersimpan di Proyeksi Harga' } : phTargetDefault(k); }
+function srPct(x){ return x===null ? '—' : Number(x).toLocaleString('id-ID', { minimumFractionDigits:2, maximumFractionDigits:2 }) + '%'; }
+function srX(x){ return x===null ? '—' : Number(x).toLocaleString('id-ID', { minimumFractionDigits:2, maximumFractionDigits:2 }) + 'x'; }
 
-/* ---- sheet HELPER ----
-   Rasio biaya = |biaya| / Total Pendapatan; BIAYA = jumlah semua rasio + Operasional + NPM + Program; GPM = (Harga-HPP)/Harga; ACOS = GPM - BIAYA;
-   ROAS aktual = 1/ACOS; Toleransi = (ROAS set up - ROAS aktual)/ROAS set up; ROAS dipasang = ROAS aktual / (1 - Toleransi).
-   SMART PRICE kebalikannya: ROAS aktual = ROAS set x (1 - Toleransi); ACOS = 1/ROAS aktual; GPM = BIAYA + ACOS; Harga = ROUNDUP(HPP/(1-GPM), -2). */
-function srCalc(){
-  const n = v => (v===null || v===undefined || v==='') ? 0 : Number(v);    // sel kosong dihitung 0 (seperti Sheets)
-  const div = (a, b) => b===0 ? NaN : a/b;                                  // x/0 = #DIV/0! → NaN (merambat ke hasil akhir)
-  const roundup2 = x => { const s = x<0 ? -1 : 1; return s*Math.ceil(Math.abs(x)/100)*100; };   // ROUNDUP(x,-2): menjauhi nol
-  const dt = k => n(srVal('dt', k));
-  const rev = dt('b2');
-  const rasio = ['b3','b4','b5','b6','b7','b8'].map(k => Math.abs(div(dt(k), rev)));
-  const biaya = rasio.reduce((a,b)=>a+b, 0) + dt('b9') + dt('b10') + dt('b11');
-  const tol = div(dt('f1') - dt('f2'), dt('f1'));
-  const hpp = n(srVal('sr','hpp')), harga = n(srVal('sr','harga'));
-  const gpm = div(harga - hpp, harga), acos = gpm - biaya, roasAkt = div(1, acos), roasSet = div(roasAkt, 1 - tol);
-  const hpp2 = n(srVal('sp','hpp')), roas2 = n(srVal('sp','roas'));
-  const roasAkt2 = roas2 * (1 - tol), acos2 = div(1, roasAkt2), gpm2 = biaya + acos2, harga2 = roundup2(div(hpp2, 1 - gpm2));
-  return { biaya, tol, gpm, acos, roasAkt, roasSet, roasAkt2, acos2, gpm2, harga2 };
+function srSource(){
+  const adm = phAdminSource(), npm = srTarget('npm'), ops = srTarget('ops'), prog = phNum(state.settings.lainnyaPct);
+  const S = { admin:adm.v, adminSrc:adm.src, npm:npm.v, npmSrc:npm.src, ops:ops.v, opsSrc:ops.src, prog:prog, progSrc:(prog!==null ? 'dari Setting (Buffer)' : null),
+              aktual:null, aktualSrc:null, set:null, setSrc:null };
+  const keys = Object.keys(state.rekap).filter(k=>/^\d{4}-\d{2}$/.test(k) && state.rekap[k] && phPos(state.rekap[k].roas)!==null).sort();
+  if(keys.length){
+    const k = keys[keys.length-1], snap = state.rekap[k], lbl = rekapMonthLabel(k);
+    S.aktual = Number(snap.roas); S.aktualSrc = 'RKS Overview ' + lbl;
+    if(phPos(snap.setRoas)!==null){ S.set = Number(snap.setRoas); S.setSrc = 'Rekap ' + lbl; }
+  }
+  if(S.set===null && setRoasNum()!==null){ S.set = setRoasNum(); S.setSrc = 'Setting (nilai sekarang)'; }
+  S.tol = (S.set!==null && S.aktual!==null) ? (S.set - S.aktual)/S.set : null;
+  const parts = [S.admin, S.ops, S.npm, S.prog];
+  S.biaya = parts.every(v=>v!==null) ? parts.reduce((a,b)=>a+b, 0)/100 : null;
+  const nm = { admin:'Admin & layanan', ops:'Operasional', npm:'NPM', prog:'Buffer (Lainnya)' };
+  S.miss = ['admin','ops','npm','prog'].filter(k=>S[k]===null).map(k=>nm[k]);
+  if(S.aktual===null) S.miss.push('ROAS Aktual (simpan Rekap bulan terbaru di Rasio Keuangan)');
+  if(S.set===null) S.miss.push('Set ROAS (isi di Setting Analisis)');
+  S.ok = S.biaya!==null && S.tol!==null && S.tol<1;
+  return S;
 }
+// Harga Jual → ROAS yang harus dipasang di Seller Center
+function srRoasFor(S, hpp, harga){
+  if(!(harga>0)) return null;
+  const gpm = (harga - hpp)/harga, acos = gpm - S.biaya;
+  if(!(acos>0)) return { gpm, acos, roas:null };                        // margin habis sebelum iklan: tidak ada ROAS yang masuk akal
+  return { gpm, acos, roas:(1/acos)/(1 - S.tol) };
+}
+// ROAS Seller Center → harga jual minimal
+function srPriceFor(S, hpp, roasSet){
+  const roasAkt = roasSet*(1 - S.tol); if(!(roasAkt>0)) return null;
+  const gpm = S.biaya + 1/roasAkt;
+  if(!(gpm<1)) return { gpm, harga:null };
+  return { gpm, harga: Math.ceil(hpp/(1 - gpm)/100)*100 };
+}
+function srPriceRoas(S){ const o = srStore().roas; return o!==null ? { v:o, tag:'diubah' } : (setRoasNum()!==null ? { v:setRoasNum(), tag:'dari Setting' } : { v:null, tag:null }); }
 
-/* ---- format & baca angka ---- */
-function srFmtNum(x, minD, maxD){ return Number(x).toLocaleString('id-ID', { minimumFractionDigits:minD, maximumFractionDigits:maxD }); }
-function srFmtIn(kind, v){
-  if(v===null || v===undefined || v==='') return '';
-  if(kind==='txt' || kind==='date') return String(v);
-  if(kind==='pct') return srFmtNum(Number((v*100).toFixed(4)), 0, 4);
-  return srFmtNum(v, 0, 2);
+function srHeadHtml(R){
+  const tabs = [['roas','SMART ROAS'], ['price','SMART PRICE']].map(t=>`<button type="button" class="sr-tab${t[0]===_sr.tab?' active':''}" data-tab="${t[0]}">${t[1]}</button>`).join('');
+  const opts = _plCh.ok ? _plCh.list.map(c=>`<option value="${escHtml(c.id)}"${c.id===R.chId?' selected':''}>${escHtml((PL_KAT_LABEL[c.kat]||'')+' · '+c.nama)}</option>`).join('') : '';
+  const sel = (_plCh.loaded && _plCh.ok) ? `<label class="ph-ch">Produk channel <select id="srCh">${R.chId?'':'<option value="" selected>— pilih channel —</option>'}${opts}</select></label>` : '';
+  return `<div class="sr-tabs">${tabs}</div><div class="ph-note">${sel}${R.rows.length ? `<span class="ph-cnt">${R.rows.length} SKU</span>` : ''}</div>`;
 }
-// undefined = belum angka sah (mis. baru mengetik "-"), null = dikosongkan
-function srParse(kind, raw){
-  let s = String(raw).replace(/\s|Rp|%/gi, '');
-  if(s==='') return null;
-  s = (kind==='rp') ? s.replace(/\./g, '').replace(',', '.') : s.replace(',', '.');   // rupiah: titik = pemisah ribuan; desimal: koma atau titik
-  const x = Number(s);
-  if(!isFinite(x)) return undefined;
-  return kind==='pct' ? x/100 : x;
+function srSideHtml(S){
+  const row = (label, val, tag, miss)=>`<div class="sr-sr"><div class="sr-sl">${label}<span class="ph-tag${(miss && val==='—')?' miss':''}">${escHtml(tag || (val==='—' ? 'belum ada data' : ''))}</span></div><div class="sr-sv">${val}</div></div>`;
+  let h = '<div class="ph-side-h">Sumber data</div>'
+    + row('Admin &amp; layanan', srPct(S.admin), S.adminSrc, true)
+    + row('Target Operasional', srPct(S.ops), S.opsSrc, true)
+    + row('Target NPM', srPct(S.npm), S.npmSrc, true)
+    + row('Program Tambahan', srPct(S.prog), S.progSrc, true)
+    + row('<b>Total Biaya</b>', S.biaya===null ? '—' : srPct(S.biaya*100), 'jumlah di atas', false)
+    + row('ROAS Set Up', srX(S.set), S.setSrc, true)
+    + row('ROAS Aktual', srX(S.aktual), S.aktualSrc, true)
+    + row('<b>Toleransi ROAS</b>', S.tol===null ? '—' : srPct(S.tol*100), '(Set − Aktual) ÷ Set', false);
+  if(_sr.tab==='price'){
+    const pr = srPriceRoas(S);
+    h += `<label class="ph-fld" style="margin-top:12px;"><span class="ph-fl">ROAS Seller Center <span class="ph-tag${pr.tag==='diubah'?' sim':''}">${escHtml(pr.tag||'belum ada data')}</span></span><span class="ph-in"><input type="text" inputmode="decimal" id="srRoasIn" value="${pr.v===null?'':phFmtIn(pr.v)}" placeholder="—"><i>x</i></span></label>`
+       + '<div class="ph-help">Kosongkan kotak untuk kembali ke Set ROAS di Setting.</div>';
+  }
+  return h + '<div class="ph-help">Semua angka otomatis dari data yang sudah diunggah, tidak ada yang diketik ulang. Ubah di Setting Analisis, atau simpan Rekap bulan terbaru lewat Rasio Keuangan.</div>';
 }
-
-/* ---- tampilan ---- */
-function srInput(sheet, key, kind, cls){
-  const pct = kind==='pct';
-  return `<div class="sr-c ${cls}">${pct?'<span class="sr-pct">':''}<input type="${kind==='date'?'date':'text'}" autocomplete="off" spellcheck="false" data-sh="${sheet}" data-k="${key}" data-kind="${kind}" value="${srEsc(srFmtIn(kind, srVal(sheet,key)))}">${pct?'<i>%</i></span>':''}</div>`;
+function srTableHtml(R, S){
+  const msg = t=>`<tr><td colspan="8" style="color:var(--ink-soft);">${t}</td></tr>`;
+  if(!R.rows.length) return { head:'', body: msg(escHtml(R.msg)) };
+  if(!S.ok){
+    const why = S.tol!==null && S.tol>=1 ? 'Toleransi ROAS tidak masuk akal (Set ROAS lebih besar dari 0 tapi ROAS Aktual tidak positif).' : 'Belum bisa dihitung — ' + S.miss.join(', ') + ' belum ada.';
+    return { head:'', body: msg(escHtml(why)) };
+  }
+  const harga = r=>phPos(phStore().h[r.key]);
+  const inp = r=>{ const h = harga(r); return `<input type="text" inputmode="numeric" class="sr-harga" data-k="${escHtml(r.key)}" value="${h===null?'':fmtNum(h)}" placeholder="isi harga">`; };
+  if(_sr.tab==='price'){
+    const pr = srPriceRoas(S);
+    const head = '<tr><th class="num sr-h-n">No</th><th>SKU</th><th class="num">HPP</th><th class="num">Harga Minimal</th><th class="num">Harga Jual</th><th class="num sr-h-s">Selisih</th><th class="sr-h-s">Status</th></tr>';
+    if(pr.v===null) return { head, body: msg('ROAS Seller Center belum ada — isi Set ROAS di Setting Analisis atau ketik di kotak kanan.') };
+    return { head, body: R.rows.map((r,i)=>{
+      const c = srPriceFor(S, r.hpp, pr.v), h = harga(r), min = c && c.harga;
+      const sel = (min && h!==null) ? h - min : null;
+      const st = !c || c.harga===null ? '<span class="ca-badge" style="background:#fee2e2;color:#b42318;">Tidak mungkin</span>' : (sel===null ? '<span style="color:var(--ink-soft);">—</span>' : (sel<0 ? '<span class="ca-badge" style="background:#fee2e2;color:#b42318;">Di bawah minimal</span>' : '<span class="ca-badge ok">Aman</span>'));
+      return `<tr><td class="num sr-h-n">${i+1}</td><td>${escHtml(r.sku)}</td><td class="num">${fmtNum(r.hpp)}</td><td class="num${sel!==null&&sel<0?' pl-low':''}" style="font-weight:700;">${min ? fmtNum(min) : '-'}</td><td class="num">${inp(r)}</td>`
+        + `<td class="num sr-h-s${sel!==null&&sel<0?' pl-low':''}">${sel===null?'-':(sel<0?'−':'+')+fmtNum(Math.abs(sel))}</td><td class="sr-h-s">${st}</td></tr>`;
+    }).join('') };
+  }
+  const head = '<tr><th class="num sr-h-n">No</th><th>SKU</th><th class="num">HPP</th><th class="num">Harga Jual</th><th class="num sr-h-s">GPM</th><th class="num sr-h-s">Jatah Iklan</th><th class="num">ROAS Dipasang</th></tr>';
+  return { head, body: R.rows.map((r,i)=>{
+    const h = harga(r), c = h!==null ? srRoasFor(S, r.hpp, h) : null;
+    const out = c===null ? '-' : (c.roas===null ? '<span class="ca-badge" style="background:#fee2e2;color:#b42318;">Margin kurang</span>' : Number(c.roas).toLocaleString('id-ID',{minimumFractionDigits:1,maximumFractionDigits:1})+'x');
+    return `<tr><td class="num sr-h-n">${i+1}</td><td>${escHtml(r.sku)}</td><td class="num">${fmtNum(r.hpp)}</td><td class="num">${inp(r)}</td>`
+      + `<td class="num sr-h-s">${c?srPct(c.gpm*100):'-'}</td><td class="num sr-h-s">${c?srPct(c.acos*100):'-'}</td>`
+      + `<td class="num" style="font-weight:800;">${out}</td></tr>`;
+  }).join('') };
 }
-function srGridHead(){ return '<div class="sr-row sr-h"><div class="sr-c">METRIKS</div><div class="sr-c">NILAI</div><div class="sr-c">KETERANGAN</div></div>'; }
-function srRow(label, cell, ket, bold){ return `<div class="sr-row"><div class="sr-c${bold?' sr-b':''}">${label}</div>${cell}<div class="sr-c sr-k">${ket}</div></div>`; }
-function srOut(id){ return `<div class="sr-c sr-out"><span class="sr-val" id="${id}"></span></div>`; }
-
-function srRoasHtml(){
-  return '<div class="sr-grid">' + srGridHead()
-    + srRow('HPP', srInput('sr','hpp','rp','sr-in'), 'Harga pengadaaan barang')
-    + srRow('HARGA JUAL', srInput('sr','harga','rp','sr-in'), 'Harga jual barang normal tanpa campaign apapun')
-    + srRow('ROAS', srOut('srOutRoas'), 'Rekomendasi ROAS minimal yang di set up di Seller Center', true)
-    + '</div>';
-}
-function srPriceHtml(){
-  return '<div class="sr-grid">' + srGridHead()
-    + srRow('HPP', srInput('sp','hpp','rp','sr-in'), 'Harga pengadaaan barang')
-    + srRow('ROAS', srInput('sp','roas','dec','sr-in'), 'ROAS Seller Center')
-    + srRow('Harga Jual', srOut('srOutPrice'), 'Harga Jual Rekomendasi', true)
-    + '</div>';
-}
-function srTrainHtml(){
-  const ket = 'Ambil dari data income';
-  const pct = 'Angka dalam persen';
-  return '<div class="sr-grid">' + srGridHead()
-    + srRow('Total Pendapatan', srInput('dt','b2','rp','sr-dat'), ket)
-    + srRow('Biaya Platform', srInput('dt','b3','rp','sr-dat'), ket)
-    + srRow('Biaya Gratis Ongkir XTRA', srInput('dt','b4','rp','sr-dat'), ket)
-    + srRow('Biaya Layanan', srInput('dt','b5','rp','sr-dat'), ket)
-    + srRow('Biaya Promosi', srInput('dt','b6','rp','sr-dat'), ket + ', dikurangi Biaya Isi Saldo Otomatis (dari Penghasilan)')
-    + srRow('Biaya Lainnya', srInput('dt','b7','rp','sr-dat'), ket)
-    + srRow('Pajak', srInput('dt','b8','rp','sr-dat'), ket)
-    + srRow('Target Operasional', srInput('dt','b9','pct','sr-in'), pct + ', beban operasional terhadap total pendapatan')
-    + srRow('Target Net Profit Margin', srInput('dt','b10','pct','sr-in'), pct + ', laba bersih yang diinginkan')
-    + srRow('Rencana Program Tambahan', srInput('dt','b11','pct','sr-in'), 'Rencana program yang ingin diikuti jika ada.')
-    + '</div>'
-    + '<div class="sr-grid sr-gap">'
-    + srRow('ROAS Set Up', srInput('dt','f1','dec',''), 'Roas yang di set up atau diminta di seller center, utamanya yang iklan produk otomatis')
-    + srRow('ROAS Aktual', srInput('dt','f2','dec',''), 'Roas aktual rasio keuangan, alternatif Roas aktual seller center')
-    + srRow('Toleransi ROAS', srOut('srOutTol'), '')
-    + '</div>';
-}
-function srDataHtml(){
-  const cell = (cls, inner) => `<div class="sr-c ${cls}">${inner}</div>`;
-  const inp = (key, kind) => `<input type="${kind==='date'?'date':'text'}" autocomplete="off" spellcheck="false" data-sh="data" data-k="${key}" data-kind="${kind}" value="${srEsc(srFmtIn(kind, srVal('data',key)))}">`;
-  const row = (cls, a, b, c, d, e, f) => `<div class="sr-drow ${cls}">${cell('sr-dA',a)}${cell('sr-dB',b)}${cell('sr-dC',c)}${cell('sr-dD',d)}${cell('sr-dE',e||'')}${cell('sr-dF',f||'')}</div>`;
-  let h = '<div class="sr-grid sr-data">';
-  h += row('sr-dt', 'Laporan Penghasilan', '', '', '');
-  h += row('sr-dor', 'Rincian Laporan', '', '', '');
-  h += row('', 'Username (Penjual)', inp('B6','txt'), '', '');
-  h += row('', 'Dari', inp('B7','date'), '', '');
-  h += row('', 'ke', inp('B8','date'), '', '');
-  h += row('sr-dor', 'Ringkasan Penghasilan', '', '', 'Rp');
-  SR_DATA_ROWS.forEach(r=>{
-    const rowNo = r[0], lvl = r[1], label = srEsc(r[2]), col = r[3], val = col ? inp(col + rowNo, 'rp') : '';
-    if(lvl==='A') h += row(/^\d\./.test(r[2]) ? 'sr-d1' : 'sr-d2', label, '', '', col==='D' ? val : '');
-    else h += row('', '', label, col==='C' ? val : '', '',
-      rowNo===40 ? '<span class="sr-val sr-mut" id="srOutE40" title="=SUM(C40:C41)"></span>' : '',
-      rowNo===40 ? '<span class="sr-val sr-mut" id="srOutF40" title="=C40+C41"></span>' : '');
-  });
-  return h + '</div>';
-}
-
-function srUpdateOutputs(){
-  const R = srCalc();
-  const set = (id, t) => { const el = document.getElementById(id); if(el) el.textContent = t; };
-  set('srOutRoas',  isFinite(R.roasSet) ? srFmtNum(R.roasSet, 1, 1) : '-');
-  set('srOutPrice', isFinite(R.harga2)  ? srFmtNum(R.harga2, 0, 0) : '-');
-  set('srOutTol',   isFinite(R.tol)     ? srFmtNum(R.tol*100, 2, 2) + '%' : '#DIV/0!');
-  const c40 = srVal('data','C40'), c41 = srVal('data','C41'), s = (c40===null||c40===undefined?0:Number(c40)) + (c41===null||c41===undefined?0:Number(c41));
-  set('srOutE40', srFmtNum(s, 0, 2)); set('srOutF40', srFmtNum(s, 0, 2));
-}
-function srPaint(){
-  const tabs = document.getElementById('srTabs'), body = document.getElementById('srBody');
-  if(!tabs || !body) return;
-  tabs.innerHTML = SR_TABS.map(t => `<button type="button" class="sr-tab${t[0]===_sr.tab?' active':''}" data-tab="${t[0]}">${t[1]}</button>`).join('');
-  body.innerHTML = _sr.tab==='price' ? srPriceHtml() : _sr.tab==='train' ? srTrainHtml() : _sr.tab==='data' ? srDataHtml() : srRoasHtml();
-  srUpdateOutputs();
+function srRefresh(){
+  const S = srSource(), R = phRows();
+  const set = (id,html)=>{ const el = document.getElementById(id); if(el) el.innerHTML = html; };
+  set('srHead', srHeadHtml(R));
+  set('srSide', srSideHtml(S));
+  const T = srTableHtml(R, S);
+  set('srThead', T.head); set('srBody', T.body);
 }
 function renderSmartRoas(){
   const page = document.getElementById('page-smartroas'); if(!page) return;
   if(!_sr.ready){
-    page.innerHTML = '<div class="card sr-wrap"><div class="sr-tabs" id="srTabs"></div><div id="srBody"></div></div>';
+    page.innerHTML = `<div class="sr-main">
+        <div class="card" id="srHead"></div>
+        <div class="card sr-tblcard"><div class="sr-scroll"><table class="ca-table"><thead id="srThead"></thead><tbody id="srBody"></tbody></table></div></div>
+      </div>
+      <div class="sr-side"><div class="card" id="srSide"></div></div>`;
     _sr.ready = true;
     page.addEventListener('click', e=>{
       const b = e.target.closest ? e.target.closest('.sr-tab') : null;
-      if(b){ _sr.tab = b.dataset.tab; srPaint(); }
+      if(b){ _sr.tab = b.dataset.tab; srRefresh(); }
     });
-    page.addEventListener('input', e=>{
-      const t = e.target; if(!t.matches || !t.matches('input[data-k]')) return;
-      const kind = t.dataset.kind;
-      if(kind==='txt' || kind==='date'){ srSet(t.dataset.sh, t.dataset.k, t.value); return; }
-      const v = srParse(kind, t.value);
-      if(v===undefined) return;                       // belum angka sah (mis. baru mengetik "-"): jangan dihitung dulu
-      srSet(t.dataset.sh, t.dataset.k, v); srUpdateOutputs();
+    page.addEventListener('change', e=>{
+      const t = e.target;
+      if(t.classList && t.classList.contains('sr-harga')){
+        const n = parseNum(t.value), h = phStore().h;
+        if(n && n>0) h[t.dataset.k] = n; else delete h[t.dataset.k];
+        phStoreSave(); srRefresh();
+      } else if(t.id==='srCh'){ phStore().ch = t.value; phStoreSave(); srRefresh(); }
+      else if(t.id==='srRoasIn'){
+        const raw = String(t.value).trim().replace(',','.'), x = raw==='' ? null : Number(raw);
+        srStore().roas = (x!==null && isFinite(x) && x>0) ? x : null; srSave(); srRefresh();
+      }
     });
-    page.addEventListener('change', e=>{              // selesai mengetik → tampilkan angka dalam format rapi (angka tak sah kembali ke nilai tersimpan)
-      const t = e.target; if(!t.matches || !t.matches('input[data-k]')) return;
-      const kind = t.dataset.kind; if(kind==='txt' || kind==='date') return;
-      t.value = srFmtIn(kind, srVal(t.dataset.sh, t.dataset.k));
-    });
-    page.addEventListener('focusin', e=>{ const t = e.target; if(t.matches && t.matches('input[data-k]') && t.type==='text') t.select(); });
+    page.addEventListener('focusin', e=>{ const t = e.target; if(t.matches && t.matches('input[type=text]')) t.select(); });
   }
-  _sr.store = null;   // baca ulang dari storage toko aktif (aman setelah ganti toko)
-  srPaint();
+  _sr.store = null; _ph.store = null;    // baca ulang dari storage toko aktif (aman setelah ganti toko)
+  if(!_plCh.loaded){ plLoadChannels().then(()=>{ if(currentPage==='smartroas') srRefresh(); }); }
+  srRefresh();
 }
 
 /* ================= PAGE: SETTING (multi-toko) ================= */
