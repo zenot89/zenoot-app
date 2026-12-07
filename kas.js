@@ -2951,9 +2951,9 @@ function kasRenderJurnalTabel(data) {
     // Fallback: akun debit = aset → transfer antar kas (netral, tampil sebagai masuk)
     var kelompokD = akunD ? akunD.kelompok : '';
     var kelompokK = akunK ? akunK.kelompok : '';
-    // Buku Pribadi: pengeluaran pribadi yang dibayar langsung usaha dicatat Dr <akun tujuan> / Cr Ekuitas Pribadi (kelompok 'modal').
+    // zenOt Pribadi (hanya ikon Pribadi, app utama tidak berubah): pengeluaran pribadi yang dibayar langsung usaha dicatat Dr <akun tujuan> / Cr Ekuitas Pribadi (kelompok 'modal').
     // Itu uang KELUAR ke akun tujuannya (mis. UDUD, BENSIN), bukan uang masuk dari Ekuitas Pribadi → tampilkan akun tujuan.
-    var bayarUsaha = _kasBuku === 'pribadi' && akunK && akunK.peran === 'ekuitas_pribadi' && akunD && !_kasIsKasAkun(akunD);
+    var bayarUsaha = window.ZENOT_PRIBADI && akunK && akunK.peran === 'ekuitas_pribadi' && akunD && !_kasIsKasAkun(akunD);
     var isMasuk = !bayarUsaha && ((kelompokK === 'pendapatan' || kelompokK === 'modal' || kelompokK === 'kewajiban')
                || (kelompokD === 'aset' && kelompokK === 'aset')); // transfer antar akun aset
 
