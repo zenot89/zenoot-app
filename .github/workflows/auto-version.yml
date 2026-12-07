@@ -21,7 +21,7 @@ jobs:
       - name: Generate content hash
         id: hash
         run: |
-          HASH=$(cat *.js style.css index.html 2>/dev/null | sha256sum | cut -c1-12)
+          HASH=$(cat *.js style.css index.html pribadi.html 2>/dev/null | sha256sum | cut -c1-12)
           BUILD="$(date +%Y%m%d)-${HASH}"
           echo "build=${BUILD}" >> $GITHUB_OUTPUT
           echo "APP_BUILD = ${BUILD}"
@@ -29,7 +29,7 @@ jobs:
       - name: Inject APP_BUILD into index.html
         run: |
           BUILD="${{ steps.hash.outputs.build }}"
-          sed -i "/\/\//! s|window\.APP_BUILD = '[^']*';|window.APP_BUILD = '${BUILD}';|" index.html
+          sed -i "/\/\//! s|window\.APP_BUILD = '[^']*';|window.APP_BUILD = '${BUILD}';|" index.html pribadi.html
           echo "index.html updated: APP_BUILD = ${BUILD}"
 
       - name: Verify APP_BUILD injected
@@ -54,7 +54,7 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add index.html sw.js
+          git add index.html pribadi.html sw.js
           if git diff --staged --quiet; then
             echo "Tidak ada perubahan, skip commit."
           else
