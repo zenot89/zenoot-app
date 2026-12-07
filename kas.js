@@ -1274,24 +1274,15 @@ function kasSetBuku(v) {
   if (typeof kasRenderLaporan === 'function') kasRenderLaporan();
 }
 function _kasAkunLabel(a) { return (a.kode ? a.kode + ' · ' : '') + (typeof kasAkunPath === 'function' ? kasAkunPath(a) : a.nama) + (a.entitas === 'pribadi' ? ' · Pribadi' : ''); }   // 25 Nov 2026: "Induk › Anak"
-// Label akun di pemilih form transaksi. Akun milik buku LAIN (hanya akun Kas & Bank yang boleh) diberi keterangan hasil pencatatannya:
-//   Dr akun pribadi / Cr akun usaha → Prive ; Dr akun usaha / Cr akun pribadi → Modal Disetor (dipecah otomatis oleh DB, tanpa popup).
-function _kasLabelLintas(akun, sisi, formBuku) {
-  var e = akun.entitas || 'usaha';
-  if (!formBuku) return _kasAkunLabel(akun);
-  if (e === formBuku) return (akun.kode ? akun.kode + ' · ' : '') + akun.nama;   // akun buku yang sedang dipakai: tanpa tanda buku (semuanya satu buku)
-  var hasil = (sisi === 'debit' ? (e === 'pribadi') : (formBuku === 'pribadi')) ? 'Prive' : 'Modal Disetor';
-  return (akun.kode ? akun.kode + ' · ' : '') + akun.nama + ' · ' + (e === 'pribadi' ? 'Pribadi' : 'Usaha') + ' → dicatat ' + hasil;
-}
-// Boleh dipilih di form transaksi untuk buku terpilih? Akun buku itu: ya. Akun buku lain: hanya sisi uang (aset Kas & Bank) — transaksi lintas buku.
-// Akun khusus (Prive / Modal Disetor / Ekuitas Pribadi) tidak dipilih manual: DB yang memakainya saat memecah transaksi.
-function _kasAkunBolehBuku(akun, tipe, sisi, formBuku) {
-  if (!akun || !formBuku) return true;
-  if (akun.peran) return false;
-  if ((akun.entitas || 'usaha') === formBuku) return true;
-  var sisiUang = (tipe === 'keluar' && sisi === 'kredit') || (tipe === 'masuk' && sisi === 'debit')
-              || (tipe === 'pinjaman' && sisi === 'debit') || (tipe === 'bayar_pinjaman' && sisi === 'kredit');
-  return sisiUang && akunIsKas(akun);
+// Pemilih akun transaksi hanya memuat akun buku yang sedang dipakai (8 Des 2026): akun Usaha tidak tampil di Pribadi dan sebaliknya.
+// Lintas buku HANYA lewat Ambil Prive (Kas Usaha → Kas Pribadi) dan Setor Modal (Kas Pribadi → Kas Usaha), lihat _kasAkunBolehTransfer; keduanya
+// dipecah otomatis oleh DB ke Prive / Suntik Modal + Ekuitas Pribadi. Akun khusus (Prive / Suntik Modal / Ekuitas Pribadi) tidak dipilih manual.
+function _kasAkunBolehBuku(akun, buku) { return !akun || !buku || (akun.entitas || 'usaha') === buku; }
+// Buku untuk pemilih: ikon Pribadi = Pribadi; form baru = kolom Buku di form; Edit = buku yang dibuka (Semua = tanpa batas)
+function _kasBukuPicker(isEdit) {
+  if (window.ZENOT_PRIBADI) return 'pribadi';
+  if (!isEdit) return _kasBukuForm();
+  return _kasBuku === 'semua' ? null : _kasBuku;
 }
 function _kasBukuForm() { var el = document.getElementById('kas-jrn-buku'); return (el && el.value) || null; }
 function _kasBukuFormPaint() {
@@ -1313,7 +1304,7 @@ function kasSetBukuForm(v) {
   ['debit', 'kredit'].forEach(function(sisi) {
     var sel = document.getElementById('kas-jrn-akun-' + sisi);
     if (!sel || !sel.value) return;
-    if (!_kasAkunBolehBuku(_kasAkunMap[sel.value], tipe, sisi, _kasBukuForm())) {
+    if (!_kasAkunBolehBuku(_kasAkunMap[sel.value], _kasBukuForm())) {
       sel.value = '';
       kasSyncPickerLabel('picker-' + sisi, 'kas-jrn-akun-' + sisi);
     }
@@ -2520,12 +2511,13 @@ function kasFilterAkunByTipe(tipe, idDebit, idKredit) {
   var filterD = rule.debit, filterK = rule.kredit;
   // 5 Nov 2026: form transaksi baru (bukan modal edit) juga disaring per Buku — akun buku lain hanya untuk sisi uang (lintas buku)
   var formBuku = (idDebit === 'kas-jrn-akun-debit') ? _kasBukuForm() : null;
+  var bukuPicker = _kasBukuPicker(idDebit !== 'kas-jrn-akun-debit');
   var bukuTerpandu = formBuku && (tipe === 'masuk' || tipe === 'keluar' || tipe === 'pinjaman' || tipe === 'bayar_pinjaman');
   var transfer = idDebit === 'kas-jrn-akun-debit' && (tipe === 'prive' || tipe === 'modal');
   function bolehBuku(akun, sisi) {
     if (transfer) return _kasAkunBolehTransfer(akun, tipe, sisi);
-    if (window.ZENOT_PRIBADI && (idDebit === 'kas-jrn-akun-debit' || idDebit === 'kas-edit-akun-debit') && (akun.entitas || 'usaha') !== 'pribadi') return false;   // zenOt Pribadi: pemilih (Tambah & Edit) hanya memuat akun Pribadi
-    return !bukuTerpandu || _kasAkunBolehBuku(akun, tipe, sisi, formBuku);
+    if (!_kasAkunBolehBuku(akun, bukuPicker)) return false;
+    return !bukuTerpandu || !akun.peran;
   }
 
   function applyFilter(sel, allowed, sisi) {
@@ -2556,7 +2548,7 @@ function kasFilterAkunByTipe(tipe, idDebit, idKredit) {
       var show = !akun || (allowed.indexOf(akun.kelompok) !== -1 && bolehBuku(akun, sisi));
       item.style.display = show ? '' : 'none';
       var nm = item.querySelector('.kas-akun-nama');
-      if (nm && akun && bukuTerpandu) nm.textContent = _kasLabelLintas(akun, sisi, formBuku);   // akun buku lain: tampilkan hasil pencatatan (Prive / Modal Disetor)
+      if (nm && akun && bukuTerpandu) nm.textContent = (akun.kode ? akun.kode + ' \u00b7 ' : '') + akun.nama;   // semua akun satu buku: tanpa tanda buku
     });
     // Judul kelompok (ASET, BEBAN, ...) yang seluruh akunnya tersaring ikut disembunyikan
     Array.from(list.querySelectorAll('.kas-akun-group')).forEach(function(g) {
@@ -4339,6 +4331,17 @@ function _kasAkunPickerRender(q, currentVal) {
     });
   } else if (allowed && allowed.kelompok) {
     akunList = akunList.filter(function(a) { return allowed.kelompok.indexOf(a.kelompok) !== -1; });
+  }
+  if (_kasAkunPickerCtx) {
+    var _isEdit = _kasAkunPickerCtx.pickerId.indexOf('picker-edit-') === 0;
+    var _tp = _kasAkunPickerCtx.tipe;
+    if (_tp === 'prive' || _tp === 'modal') {   // transfer: hanya Kas & Bank, tepat di bukunya (Prive: debit Pribadi / kredit Usaha; Modal sebaliknya)
+      akunList = akunList.filter(function(a) { return _kasAkunBolehTransfer(a, _tp, _kasAkunPickerCtx.isDebit ? 'debit' : 'kredit'); });
+    } else {
+      var _bk = _kasBukuPicker(_isEdit);
+      var _terpandu = !_isEdit && (_tp === 'masuk' || _tp === 'keluar' || _tp === 'pinjaman' || _tp === 'bayar_pinjaman');
+      akunList = akunList.filter(function(a) { return _kasAkunBolehBuku(a, _bk) && !(_terpandu && a.peran); });
+    }
   }
   q = (q || '').toLowerCase().trim();
   if (q) {
