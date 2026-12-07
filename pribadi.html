@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<!-- interactive-widget=resizes-visual: cegah Android Chrome resize LAYOUT viewport
+     saat keyboard buka/tutup (behavior lama/legacy Android). Tanpa ini, blur-before-click
+     mobile (search box picker akun kehilangan fokus pas item di-tap) bikin reflow di
+     TENGAH 1 gesture tap → koordinat klik nyasar ke elemen lain (keliatan kayak "balik
+     lagi"/nyasar ke tombol back). iOS Safari dari dulu udah cuma resize visual viewport
+     (makanya mulus tanpa ini) — flag ini nyamain behavior Android ke situ. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-visual">
+<title>zenOt</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<!-- black-translucent: konten tampil full-bleed, tidak dipotong chrome browser Safari iOS -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="zenOt">
+<!-- color-scheme: paksa iOS render input[type=date/month/time] dengan dark theme, bukan putih -->
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<style>:root{color-scheme:dark only}</style>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+/* zenOt Pribadi (7 Des 2026): halaman ini (pribadi.html) = index.html + blok ini. Mode Pribadi selalu aktif; index.html tidak berubah, jadi laptop dan ikon zenOt lama aman.
+   Data tetap satu Supabase yang sama. Hanya soal TAMPILAN: menu usaha disembunyikan, Kas & Jurnal terkunci di Buku Pribadi (kas.js: window.ZENOT_PRIBADI). */
+(function () {
+  window.ZENOT_PRIBADI = true;
+  var ALLOW = ['kas', 'keuangan-pribadi'];
+  function tag(sel) { return document.querySelector(sel); }
+  tag('link[rel="manifest"]').href = 'manifest-pribadi.json';
+  tag('link[rel="icon"]').href = 'icon-pribadi-192.png';
+  tag('link[rel="apple-touch-icon"]').href = 'icon-pribadi-180.png';
+  tag('meta[name="apple-mobile-web-app-title"]').content = 'Pribadi';
+  document.title = 'zenOt Pribadi';
+  var st = document.createElement('style');
+  st.textContent =
+    '#group-ops,#group-zanalisis,#group-db{display:none!important}' +
+    '.nav-item[onclick*="\'gadag\'"],.nav-item[onclick*="\'cost-produksi\'"],.nav-item[onclick*="\'hutang-supplier\'"],' +
+    '.nav-item[onclick*="\'keuangan\'"],.nav-item[onclick*="\'penutupan-periode\'"],.nav-item[onclick*="\'shopee-auth\'"]{display:none!important}' +
+    '#kas-buku-trigger,#kas-buku-dropdown,#kas-jrn-buku-field{display:none!important}' +
+    '.akt-seg:has(#akt-buku-usaha){display:none!important}';
+  document.head.appendChild(st);
+  function navKas() { return tag('.nav-item[onclick*="gotoPage(\'kas\'"]'); }
+  document.addEventListener('zenot:page', function (e) {
+    var pg = e && e.detail && e.detail.page;
+    if (pg && ALLOW.indexOf(pg) === -1 && typeof gotoPage === 'function') gotoPage('kas', navKas());
+  });
+  var n = 0;
+  (function buka() {
+    var pk = document.getElementById('page-kas');
+    if (typeof gotoPage === 'function' && pk && pk.children.length) { gotoPage('kas', navKas()); return; }
+    if (++n < 200) setTimeout(buka, 100);
+  })();
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="stylesheet" href="style.css" id="style-main">
+</head>
+<body>
+
+<!-- ─── SPLASH SCREEN ─────────────────────────────────────── -->
+<div id="zenot-splash">
+  <img src="logo.png" alt="zenOt" id="splash-logo">
+  <div id="splash-text">
+    <span id="splash-name">zenOt</span>
+    <span id="splash-tag">APP OPERASIONAL</span>
+  </div>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<div class="sidebar" id="sidebar">
+  <button class="sidebar-minimize-btn" id="btn-minimize" onclick="toggleMinimize()" title="Minimize sidebar">
+    <svg class="minimize-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.4" fill="none"/>
+      <line x1="5.5" y1="1.5" x2="5.5" y2="14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+  </button>
+  <div class="logo-block" onclick="gotoPage('dashboard',null)" style="cursor:pointer" title="Ke Dashboard">
+    <img src="logo.png" alt="zenOt" class="logo-img">
+    <div class="logo-text-group">
+      <span class="logo-name">zenOt</span>
+      <span class="logo-tag">store operations</span>
+    </div>
+  </div>
+
+  <!-- SCROLLABLE NAV AREA — footer tetap di bawah -->
+  <div class="sidebar-nav-scroll">
+
+  <!-- OPERASIONAL -->
+  <div class="nav-group" id="group-ops">
+    <div class="nav-group-header" onclick="toggleNavGroup('group-ops')">
+      <span class="nav-group-label"><i class="ti ti-settings"></i> Operasional</span>
+      <span class="nav-group-arrow">▾</span>
+    </div>
+    <div class="nav-group-body">
+      <button class="nav-item" onclick="gotoPage('jurnal-penjualan',this)"><span class="ni-icon"><i class="ti ti-receipt"></i></span><span class="ni-label">Jurnal Penjualan</span></button>
+      <button class="nav-item" onclick="gotoPage('stok',this)"><span class="ni-icon"><i class="ti ti-package"></i></span><span class="ni-label">Stok Produk</span></button>
+      <button class="nav-item" onclick="gotoPage('restock',this)"><span class="ni-icon"><i class="ti ti-refresh"></i></span><span class="ni-label">Re-Stock</span></button>
+      <button class="nav-item" onclick="gotoPage('stok-masuk',this)"><span class="ni-icon"><i class="ti ti-truck-loading"></i></span><span class="ni-label">Jurnal Stock Masuk</span></button>
+      <button class="nav-item" onclick="gotoPage('clearance-induk',this)"><span class="ni-icon"><i class="ti ti-tag"></i></span><span class="ni-label">Clearance Monitor</span></button>
+    </div>
+  </div>
+
+  <!-- KEUANGAN -->
+  <div class="nav-group" id="group-keu">
+    <div class="nav-group-header" onclick="toggleNavGroup('group-keu')">
+      <span class="nav-group-label"><i class="ti ti-cash"></i> Keuangan</span>
+      <span class="nav-group-arrow">▾</span>
+    </div>
+    <div class="nav-group-body">
+      <button class="nav-item" onclick="gotoPage('kas',this)"><span class="ni-icon"><i class="ti ti-cash"></i></span><span class="ni-label">Kas &amp; Jurnal</span></button>
+      <button class="nav-item" onclick="gotoPage('keuangan-pribadi',this)"><span class="ni-icon"><i class="ti ti-user-dollar"></i></span><span class="ni-label">Keuangan Pribadi</span></button>
+      <button class="nav-item" onclick="gotoPage('gadag',this)"><span class="ni-icon"><i class="ti ti-scissors"></i></span><span class="ni-label">Gadag</span></button>
+      <button class="nav-item" onclick="gotoPage('cost-produksi',this)"><span class="ni-icon"><i class="ti ti-chart-donut"></i></span><span class="ni-label">Cost Produksi</span></button>
+      <button class="nav-item" onclick="gotoPage('hutang-supplier',this)"><span class="ni-icon"><i class="ti ti-truck-delivery"></i></span><span class="ni-label">Hutang Barang</span></button>
+      <button class="nav-item" onclick="gotoPage('keuangan',this)"><span class="ni-icon"><i class="ti ti-building-bank"></i></span><span class="ni-label">Hutang Aing</span></button>
+      <button class="nav-item" onclick="gotoPage('penutupan-periode',this)"><span class="ni-icon"><i class="ti ti-calendar-check"></i></span><span class="ni-label">Penutupan Periode</span></button>
+    </div>
+  </div>
+
+  <!-- ZENOOT ANALISIS: sub-menu (Perbandingan Toko / Rasio Keuangan / Proyeksi Harga / BCG / Setting Analisis). [14 Nov 2026] Proyeksi Harga = halaman baru (target NPM → GPM → HPP maksimal); Price List, Semua Produk & Check Admin pindah ke sub-menu BCG. Halaman-halamannya tampil sebagai TAB di atas iframe
+       (dirender analisis.js, gaya tab Gadag) — isi halaman tetap dibuka di dalam analisis.html lewat page-analisis.
+       Sebelumnya (sampai 20 Sep 2026): daftar flat 9 tombol analisisGoto(...). -->
+  <div class="nav-group" id="group-zanalisis">
+    <div class="nav-group-header" onclick="toggleNavGroup('group-zanalisis')">
+      <span class="nav-group-label"><i class="ti ti-chart-histogram"></i> Zenoot Analisis</span>
+      <span class="nav-group-arrow">▾</span>
+    </div>
+    <div class="nav-group-body">
+      <button class="nav-item" id="ni-zan-tokocompare" onclick="analisisOpenGroup('tokocompare',this)"><span class="ni-icon"><i class="ti ti-arrows-left-right"></i></span><span class="ni-label">Perbandingan Toko</span></button>
+      <button class="nav-item" id="ni-zan-rasio" onclick="analisisOpenGroup('rasio',this)"><span class="ni-icon"><i class="ti ti-chart-bar"></i></span><span class="ni-label">Rasio Keuangan</span></button>
+      <button class="nav-item" id="ni-zan-proyeksi" onclick="analisisOpenGroup('proyeksi',this)"><span class="ni-icon"><i class="ti ti-chart-line"></i></span><span class="ni-label">Proyeksi Harga</span></button>
+      <button class="nav-item" id="ni-zan-smartroas" onclick="analisisOpenGroup('smartroas',this)"><span class="ni-icon"><i class="ti ti-target"></i></span><span class="ni-label">Smart ROAS</span></button>
+      <button class="nav-item" id="ni-zan-bcg" onclick="analisisOpenGroup('bcg',this)"><span class="ni-icon"><i class="ti ti-chart-bubble"></i></span><span class="ni-label">BCG</span></button>
+      <button class="nav-item" id="ni-zan-setting" onclick="analisisOpenGroup('setting',this)"><span class="ni-icon"><i class="ti ti-settings"></i></span><span class="ni-label">Setting Analisis</span></button>
+    </div>
+  </div>
+
+  <!-- DATABASE -->
+  <div class="nav-group" id="group-db">
+    <div class="nav-group-header" onclick="toggleNavGroup('group-db')">
+      <span class="nav-group-label"><i class="ti ti-database"></i> Database</span>
+      <span class="nav-group-arrow">▾</span>
+    </div>
+    <div class="nav-group-body">
+      <button class="nav-item" onclick="gotoPage('produk',this)"><span class="ni-icon"><i class="ti ti-box"></i></span><span class="ni-label">Kelola Produk</span></button>
+      <button class="nav-item" onclick="gotoPage('discontinue',this)"><span class="ni-icon"><i class="ti ti-ban"></i></span><span class="ni-label">Discontinue</span></button>
+      <button class="nav-item" onclick="gotoPage('channel',this)"><span class="ni-icon"><i class="ti ti-antenna"></i></span><span class="ni-label">Channel</span></button>
+
+    </div>
+  </div>
+
+  <!-- SETTING (5 Okt 2026): Shopee Connect, Akun Login, Kunci App -->
+  <div class="nav-group" id="group-setting">
+    <div class="nav-group-header" onclick="toggleNavGroup('group-setting')">
+      <span class="nav-group-label"><i class="ti ti-adjustments"></i> Setting</span>
+      <span class="nav-group-arrow">&#9662;</span>
+    </div>
+    <div class="nav-group-body">
+      <button class="nav-item" onclick="gotoPage('shopee-auth',this)"><span class="ni-icon"><i class="ti ti-brand-shopee"></i></span><span class="ni-label">Shopee Connect</span></button>
+      <button class="nav-item" id="btn-akun" onclick="closeSidebar();zAkunMenu()"><span class="ni-icon"><i class="ti ti-user-circle"></i></span><span class="ni-label">Akun Login</span></button>
+      <button class="nav-item" id="btn-lock" onclick="closeSidebar();zLockToggle()" title="Kunci App (Face ID / sidik jari / PIN)"><span class="ni-icon"><i class="ti ti-lock"></i></span><span class="ni-label">Kunci: Mati</span></button>
+    </div>
+  </div>
+
+  </div><!-- end sidebar-nav-scroll -->
+
+  <div class="sidebar-footer">
+    <span class="footer-by">conceptualized by</span>
+    <span class="footer-name">burhanmology</span>
+  </div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <button class="hamburger" id="btn-hamburger" onclick="toggleSidebar()" aria-label="Menu">
+      <i class="ti ti-menu-2"></i>
+    </button>
+    <div class="topbar-title-lockup" style="display:flex;align-items:center;gap:8px;min-width:0">
+      <img id="topbar-gadag-img" src="gadag-icon.png" alt="Gadag" style="display:none;width:28px;height:28px;object-fit:contain;flex-shrink:0">
+      <div>
+        <div class="page-title-row">
+          <div class="page-title" id="topbar-title">Dashboard</div>
+          <button type="button" class="page-hint-btn" id="topbar-hint-btn" aria-label="Keterangan halaman" aria-expanded="false" style="display:none">?</button>
+        </div>
+        <div class="page-sub" id="topbar-sub">overview performa hari ini</div>
+      </div>
+    </div>
+    <div class="date-pill" id="topbar-date">—</div>
+  </div>
+  <div class="content">
+    <div id="page-dashboard" class="page active"></div>
+    <div id="page-stok" class="page"></div>
+    <div id="page-discontinue" class="page"></div>
+    <div id="page-restock" class="page"></div>
+    <div id="page-stok-masuk" class="page"></div>
+    <div id="page-keuangan-pribadi" class="page"></div>
+    <div id="page-kas" class="page"></div>
+    <div id="page-gadag" class="page"></div>
+    <div id="page-jurnal-penjualan" class="page"></div>
+    <div id="page-produk-terjual" class="page"></div>
+    <div id="page-produk" class="page"></div>
+    <div id="page-channel" class="page"></div>
+    <div id="page-anggaran" class="page"></div>
+    <div id="page-keuangan" class="page"></div>
+    <div id="page-hutang-supplier" class="page"></div>
+    <div id="page-cost-produksi" class="page"></div>
+    <div id="page-penutupan-periode" class="page"></div>
+    <div id="page-penutupan-riwayat" class="page"></div>
+    <div id="page-clearance" class="page"></div>
+    <div id="page-clearance-induk" class="page"></div>
+    <div id="page-hpp" class="page"></div>
+    <div id="page-shopee-auth" class="page"></div>
+    <div id="page-analisis" class="page"></div>
+  </div>
+</div>
+
+<!-- MODAL KONFIRMASI HAPUS -->
+<div class="modal-overlay" id="modal-confirm">
+  <div class="modal">
+    <div class="modal-title">Konfirmasi Hapus</div>
+    <div id="modal-confirm-msg" style="margin-bottom:16px;font-size:15px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-danger" id="modal-confirm-ok">Hapus</button>
+      <button class="btn" onclick="closeModal('modal-confirm')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Force CSS variables via JS — Android/iOS dark mode tidak bisa override ini -->
+<script>
+(function(){
+  var r = document.documentElement;
+  r.style.setProperty('--cream',  '#F0EFEB');
+  r.style.setProperty('--cream2', '#FFFFFF');
+  r.style.setProperty('--cream3', '#E8E6E0');
+  r.style.setProperty('--cream4', '#E3E1DA');
+  r.style.setProperty('--ink',    '#2B2B2B');
+  r.style.setProperty('--ink2',   '#8A8580');
+  r.style.setProperty('--ink3',   '#B5B1AA');
+  r.style.setProperty('--ink4',   '#A39E97');
+  r.style.setProperty('--ok',     '#3ecf6a');
+  r.style.setProperty('--danger', '#e05c4b');
+  r.style.setProperty('--warn',   '#e6a817');
+  document.documentElement.style.backgroundColor = '#F0EFEB';
+  document.documentElement.style.color = '#2B2B2B';
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+<script>
+  // BUILD VERSION — di-set saat deploy, TIDAK berubah setiap page load.
+  // Date.now() sebagai versi menyebabkan SW cache miss setiap saat karena
+  // URL berubah terus (?v=timestamp_baru). Akibatnya semua JS harus fetch
+  // ulang dari network setiap buka app → blank page kalau network lambat/offline.
+  //
+  // Cara update versi (wajib setiap deploy baru):
+  //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
+  //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
+  window.APP_BUILD = '20261203-408c8a57d8e8';
+</script>
+<script>
+  // Sequential script loader — iOS Safari compatible
+  // async=false tidak reliable di iOS saat script di-inject dinamis
+  (function() {
+    var v = window.APP_BUILD;
+    var scripts = [
+      'dialog.js','rough-ui.js','supabase.js','app.js','periode-picker.js','dashboard.js',
+      'produk.js','stok.js','discontinue.js','restock.js','stok-masuk.js','kas.js','keuangan-pribadi.js','gadag.js',
+      'jurnal-penjualan.js','produk-terjual.js',
+      'channel-master.js',
+      'shopee-auth.js','shopee-sync.js','networth.js',
+      'anggaran.js','keuangan.js','hutang-supplier.js','cost-produksi.js','penutupan-periode.js','clearance.js','clearance-induk.js','hpp.js','notif.js','analisis.js','autocomplete.js'
+    ];
+    var i = 0;
+    var _timer = null;
+
+    function loadNext() {
+      if (_timer) { clearTimeout(_timer); _timer = null; }
+      if (i >= scripts.length) return;
+      var el = document.createElement('script');
+      var src = scripts[i++] + '?v=' + v;
+      el.src     = src;
+      el.onload  = loadNext;
+      el.onerror = loadNext; // skip kalau gagal, lanjut ke berikutnya
+      // Timeout 12 detik per script — iOS bisa hang tanpa error/load event
+      // kalau SW intercept gagal dan network tidak merespons
+      _timer = setTimeout(function() {
+        console.warn('[loader] timeout, skip:', src);
+        el.onload = el.onerror = null;
+        loadNext();
+      }, 12000);
+      document.head.appendChild(el);
+    }
+    loadNext();
+  })();
+</script>
+<script>
+  // Init notifikasi setelah semua script load
+  // Gunakan window 'load' (setelah semua script async selesai) sebagai fallback
+  // agar tidak terlewat ketika DOMContentLoaded sudah terlanjur fired
+  function _runNotifInit() {
+    setTimeout(function() { if (typeof notifInit === 'function') notifInit(); }, 2000);
+  }
+  if (document.readyState === 'complete') {
+    _runNotifInit();
+  } else {
+    window.addEventListener('load', _runNotifInit);
+  }
+
+
+  // Reload karena deploy baru TIDAK BOLEH memotong user yang lagi mengisi/mengonfirmasi sesuatu.
+  // Dulu: SW baru ambil alih -> location.reload() langsung -> modal Edit / konfirmasi Hapus yang lagi terbuka
+  // lenyap ("Hapus nggak jalan", kadang-kadang: hanya kejadian tepat setelah ada deploy). Sekarang reload
+  // ditunda sampai tidak ada modal/sheet/dialog terbuka dan tidak ada kolom isian yang lagi difokus.
+  // Dipakai SEMUA jalur reload otomatis karena update SW (index.html + app.js). Reload yang diminta user
+  // sendiri (tombol Reload, SW_DO_RELOAD) tetap langsung.
+  window.zReloadSetelahIdle = function() {
+    if (window._zReloadMenunggu) return;
+    window._zReloadMenunggu = true;
+    function sibuk() {
+      if (document.querySelector('.modal-overlay.open, .zdlg-ov, [class*="overlay"].open, [class*="sheet"].open, [id$="-overlay"].open')) return true;
+      var a = document.activeElement;
+      return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+    }
+    (function cek() {
+      if (sibuk()) { setTimeout(cek, 1500); return; }
+      window.location.reload();
+    })();
+  };
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function(reg) {
+
+      // ── 1. Sudah ada SW waiting sejak awal → langsung skip ──
+      if (reg.waiting) {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        // controllerchange akan trigger reload otomatis (lihat listener di bawah)
+      }
+
+      // ── 2. SW baru ketemu saat install → langsung skip tanpa tunggu user ──
+      reg.addEventListener('updatefound', function() {
+        var newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', function() {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            newWorker.postMessage({ type: 'SKIP_WAITING' });
+            // Tidak perlu showUpdateBanner — controllerchange langsung reload
+          }
+        });
+      });
+
+      // ── 3. Force cek update setiap buka app (setelah listener terpasang) ──
+      reg.update();
+
+      // ── 4. Cek ulang saat user kembali ke tab/app (dari background HP) ──
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') {
+          reg.update().then(function() {
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              // controllerchange akan trigger reload otomatis
+            }
+          }).catch(function(){});
+        }
+      });
+
+    }).catch(function() {});
+
+    // ── 5. Reload otomatis setelah SW baru take over ──
+    var _reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function() {
+      if (!_reloading) {
+        _reloading = true;
+        window.zReloadSetelahIdle();
+      }
+    });
+  }
+
+  function _doUpdate() {
+    navigator.serviceWorker.getRegistration().then(function(reg) {
+      if (reg && reg.waiting) {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } else {
+        // Fallback: bersihkan cache manual lalu reload
+        if ('caches' in window) {
+          caches.keys().then(function(keys) {
+            Promise.all(keys.map(function(k) { return caches.delete(k); }))
+              .then(function() { window.location.reload(true); });
+          });
+        } else {
+          window.location.reload(true);
+        }
+      }
+    });
+  }
+
+  function _dismissUpdate() {
+    var banner = document.getElementById('update-banner');
+    if (banner) banner.style.display = 'none';
+    // Banner akan muncul lagi saat app dibuka ulang / kembali dari background
+  }
+</script>
+
+<!-- Popup Pembaruan Tersedia -->
+<div id="update-banner" style="display:none;position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:9999;background:#1a1a1a;color:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 4px 20px rgba(0,0,0,0.4);align-items:center;gap:12px;max-width:320px;width:90%;font-family:inherit">
+  <div style="flex:1">
+    <div style="font-weight:700;font-size:13px;margin-bottom:2px">🔄 Pembaruan Tersedia!</div>
+    <div style="font-size:11px;color:#aaa">Versi baru zenOt siap diinstall</div>
+  </div>
+  <button onclick="_dismissUpdate()" style="background:transparent;border:1px solid #444;color:#aaa;border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer">Nanti</button>
+  <button onclick="_doUpdate()" style="background:#4caf50;border:none;color:#fff;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer">Update</button>
+</div>
+<!-- ─── SPLASH SCREEN JS ──────────────────────────────────── -->
+<script>
+(function() {
+  var splash = document.getElementById('zenot-splash');
+  var logo   = document.getElementById('splash-logo');
+  var text   = document.getElementById('splash-text');
+  if (!splash) return;
+
+  // Mulai animasi masuk — langsung tanpa delay
+  setTimeout(function() { logo.classList.add('splash-in'); }, 0);
+  setTimeout(function() { text.classList.add('splash-in'); }, 180);
+
+  // Fade out & remove setelah 1200ms
+  setTimeout(function() {
+    splash.classList.add('splash-hide');
+    setTimeout(function() {
+      splash.style.display = 'none';
+    }, 300);
+  }, 1200);
+})();
+</script>
+</body>
+</html>
