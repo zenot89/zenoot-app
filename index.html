@@ -23,6 +23,43 @@
 <style>:root{color-scheme:dark only}</style>
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script>
+/* zenOt Pribadi (7 Des 2026): dibuka lewat ?mode=pribadi (ikon "zenOt Pribadi" di HP). Tanpa parameter ini aplikasi persis seperti biasa,
+   jadi laptop dan ikon zenOt yang lama tidak berubah. Data tetap satu Supabase yang sama. Mode ini hanya soal TAMPILAN: menu usaha disembunyikan,
+   Kas & Jurnal terkunci di Buku Pribadi (lihat kas.js: window.ZENOT_PRIBADI). */
+(function () {
+  var p = false;
+  try { p = /[?&]mode=pribadi(&|$)/.test(location.search); } catch (e) {}
+  window.ZENOT_PRIBADI = p;
+  if (!p) return;
+  var ALLOW = ['kas', 'keuangan-pribadi'];
+  function tag(sel) { return document.querySelector(sel); }
+  tag('link[rel="manifest"]').href = 'manifest-pribadi.json';
+  tag('link[rel="icon"]').href = 'icon-pribadi-192.png';
+  tag('link[rel="apple-touch-icon"]').href = 'icon-pribadi-180.png';
+  tag('meta[name="apple-mobile-web-app-title"]').content = 'Pribadi';
+  document.title = 'zenOt Pribadi';
+  var st = document.createElement('style');
+  st.textContent =
+    '#group-ops,#group-zanalisis,#group-db{display:none!important}' +
+    '.nav-item[onclick*="\'gadag\'"],.nav-item[onclick*="\'cost-produksi\'"],.nav-item[onclick*="\'hutang-supplier\'"],' +
+    '.nav-item[onclick*="\'keuangan\'"],.nav-item[onclick*="\'penutupan-periode\'"],.nav-item[onclick*="\'shopee-auth\'"]{display:none!important}' +
+    '#kas-buku-trigger,#kas-buku-dropdown,#kas-jrn-buku-field{display:none!important}' +
+    '.akt-seg:has(#akt-buku-usaha){display:none!important}';
+  document.head.appendChild(st);
+  function navKas() { return tag('.nav-item[onclick*="gotoPage(\'kas\'"]'); }
+  document.addEventListener('zenot:page', function (e) {
+    var pg = e && e.detail && e.detail.page;
+    if (pg && ALLOW.indexOf(pg) === -1 && typeof gotoPage === 'function') gotoPage('kas', navKas());
+  });
+  var n = 0;
+  (function buka() {
+    var pk = document.getElementById('page-kas');
+    if (typeof gotoPage === 'function' && pk && pk.children.length) { gotoPage('kas', navKas()); return; }
+    if (++n < 200) setTimeout(buka, 100);
+  })();
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">

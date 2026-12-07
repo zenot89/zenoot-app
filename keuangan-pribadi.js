@@ -188,7 +188,7 @@ function kpRender(d) {
 
 // Ambil Prive = buka Kas & Jurnal langsung di form transfer Kas Usaha → Kas Pribadi
 function kpAmbilPrive() {
-  try { localStorage.setItem('kas_buku', 'pribadi'); } catch (e) {}
+  try { if (!window.ZENOT_PRIBADI) localStorage.setItem('kas_buku', 'pribadi'); } catch (e) {}
   if (typeof gotoPage === 'function') gotoPage('kas');
   setTimeout(function() {
     if (typeof kasSetBuku === 'function') kasSetBuku('pribadi');
@@ -199,7 +199,7 @@ function kpAmbilPrive() {
 
 // Mencatat transaksi pribadi = buka Kas & Jurnal dengan buku Pribadi
 function kpCatat() {
-  try { localStorage.setItem('kas_buku', 'pribadi'); } catch (e) {}
+  try { if (!window.ZENOT_PRIBADI) localStorage.setItem('kas_buku', 'pribadi'); } catch (e) {}
   if (typeof gotoPage === 'function') gotoPage('kas');
   setTimeout(function() { if (typeof kasSetBuku === 'function') kasSetBuku('pribadi'); if (typeof kasShowForm === 'function') kasShowForm(); }, 250);
 }

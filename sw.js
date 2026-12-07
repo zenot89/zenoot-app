@@ -7,7 +7,7 @@
 // Dengan strategi ini, update file JS langsung terasa tanpa perlu
 // unregister SW atau hard refresh.
 
-var CACHE_VERSION = 'zenot-static-v30'; // bump: tambah dialog.js
+var CACHE_VERSION = 'zenot-static-v31'; // bump: ikon & manifest zenOt Pribadi
 var CACHE_CDN     = 'zenot-cdn-v1';
 
 // Hanya file statis yang boleh di-cache (tidak pernah berubah setelah deploy)
@@ -17,6 +17,10 @@ var STATIC_ASSETS = [
   './icon-512.png',
   './gadag-icon.png',
   './manifest.json',
+  './manifest-pribadi.json',
+  './icon-pribadi-180.png',
+  './icon-pribadi-192.png',
+  './icon-pribadi-512.png',
 ];
 
 var CDN_ASSETS = [

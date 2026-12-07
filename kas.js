@@ -620,7 +620,7 @@ function _kasInjectSheets() {
   <div class="kas-brimo-detail-form">
     <div class="kas-brimo-field" id="kas-jrn-buku-field">
       <label class="kas-brimo-label">Buku</label>
-      <input type="hidden" id="kas-jrn-buku" value="usaha">
+      <input type="hidden" id="kas-jrn-buku" value="${window.ZENOT_PRIBADI ? 'pribadi' : 'usaha'}">
       <div id="kas-jrn-buku-seg" style="display:flex;gap:6px">
         <button type="button" class="kas-btn-pill" data-buku="usaha" onclick="kasSetBukuForm('usaha')">Usaha</button>
         <button type="button" class="kas-btn-pill" data-buku="pribadi" onclick="kasSetBukuForm('pribadi')">Pribadi</button>
@@ -1223,6 +1223,7 @@ function _kasRelockAkun() {
 let _kasBuku = 'usaha';
 try { _kasBuku = localStorage.getItem('kas_buku') || 'usaha'; } catch(e) {}
 if (['usaha','pribadi','semua'].indexOf(_kasBuku) === -1) _kasBuku = 'usaha';
+if (window.ZENOT_PRIBADI) _kasBuku = 'pribadi';   // zenOt Pribadi (7 Des 2026): selalu Buku Pribadi, tidak membaca/menulis pilihan buku yang dipakai ikon zenOt biasa
 let _kasJurnalRaw = [];   // semua baris jurnal (kedua buku) — dipakai saldo akun di pemilih supaya saldo akun pribadi tidak tampil 0
 function _kasBukuOk(entitas) { return _kasBuku === 'semua' || (entitas || 'usaha') === _kasBuku; }
 function _kasBukuSync() {
@@ -1265,7 +1266,8 @@ function _kasKasView(rows) {
 }
 function kasSetBuku(v) {
   _kasBuku = (v === 'pribadi' || v === 'semua') ? v : 'usaha';
-  try { localStorage.setItem('kas_buku', _kasBuku); } catch(e) {}
+  if (window.ZENOT_PRIBADI) _kasBuku = 'pribadi';
+  else { try { localStorage.setItem('kas_buku', _kasBuku); } catch(e) {} }
   _kasBukuSync();
   loadKasJurnal();
   kasLoadAkun();
@@ -2521,6 +2523,7 @@ function kasFilterAkunByTipe(tipe, idDebit, idKredit) {
   var transfer = idDebit === 'kas-jrn-akun-debit' && (tipe === 'prive' || tipe === 'modal');
   function bolehBuku(akun, sisi) {
     if (transfer) return _kasAkunBolehTransfer(akun, tipe, sisi);
+    if (window.ZENOT_PRIBADI && idDebit === 'kas-jrn-akun-debit' && (akun.entitas || 'usaha') !== 'pribadi') return false;   // zenOt Pribadi: pemilih transaksi baru hanya memuat akun Pribadi
     return !bukuTerpandu || _kasAkunBolehBuku(akun, tipe, sisi, formBuku);
   }
 
