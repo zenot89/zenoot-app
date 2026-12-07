@@ -9,32 +9,28 @@
      lagi"/nyasar ke tombol back). iOS Safari dari dulu udah cuma resize visual viewport
      (makanya mulus tanpa ini) — flag ini nyamain behavior Android ke situ. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-visual">
-<title>zenOt</title>
-<link rel="manifest" href="manifest.json">
+<title>zenOt Pribadi</title>
+<link rel="manifest" href="manifest-pribadi.json">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <!-- black-translucent: konten tampil full-bleed, tidak dipotong chrome browser Safari iOS -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="zenOt">
+<meta name="apple-mobile-web-app-title" content="Pribadi">
 <!-- color-scheme: paksa iOS render input[type=date/month/time] dengan dark theme, bukan putih -->
 <meta name="color-scheme" content="dark">
 <meta name="supported-color-schemes" content="dark">
 <style>:root{color-scheme:dark only}</style>
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-pribadi-192.png">
+<link rel="apple-touch-icon" href="icon-pribadi-180.png">
 <script>
 /* zenOt Pribadi (7 Des 2026): halaman ini (pribadi.html) = index.html + blok ini. Mode Pribadi selalu aktif; index.html tidak berubah, jadi laptop dan ikon zenOt lama aman.
+   Manifest, ikon, dan judul ditulis STATIS di <head> (bukan diganti lewat JS): iOS membaca manifest saat HTML di-parse, jadi kalau diganti lewat JS ikon bisa terpasang dengan nama & alamat app utama.
    Data tetap satu Supabase yang sama. Hanya soal TAMPILAN: menu usaha disembunyikan, Kas & Jurnal terkunci di Buku Pribadi (kas.js: window.ZENOT_PRIBADI). */
 (function () {
   window.ZENOT_PRIBADI = true;
   var ALLOW = ['kas', 'keuangan-pribadi'];
   function tag(sel) { return document.querySelector(sel); }
-  tag('link[rel="manifest"]').href = 'manifest-pribadi.json';
-  tag('link[rel="icon"]').href = 'icon-pribadi-192.png';
-  tag('link[rel="apple-touch-icon"]').href = 'icon-pribadi-180.png';
-  tag('meta[name="apple-mobile-web-app-title"]').content = 'Pribadi';
-  document.title = 'zenOt Pribadi';
   var st = document.createElement('style');
   st.textContent =
     '#group-ops,#group-zanalisis,#group-db{display:none!important}' +
@@ -266,7 +262,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261207-f8ea3157ade8';
+  window.APP_BUILD = '20261203-408c8a57d8e8';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible
