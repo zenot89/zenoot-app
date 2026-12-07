@@ -2823,7 +2823,8 @@ async function kasUpdateJurnal() {
   };
   try {
     if (_split) {
-      await _kasUpdateBarisSplit(_rSplit, { tanggal: data.tanggal, keterangan: data.keterangan, referensi: data.referensi, nominal: nominal, debit: nominal, kredit: nominal });
+      // tanpa kolom akun/tipe: trigger DB (jurnal_sinkron_grup) yang menyamakan baris pasangan di buku Usaha
+      await dbUpdate('jurnal', id, { tanggal: data.tanggal, keterangan: data.keterangan, referensi: data.referensi, nominal: nominal, debit: nominal, kredit: nominal });
     } else if (id) { await dbUpdate('jurnal', id, data); } else { await dbInsert('jurnal', data); }
 
     // Jika pinjaman baru (bukan edit) → insert juga ke tabel hutang
@@ -3065,19 +3066,6 @@ function _kasKunciAkunEdit(on) {
     if (el) { el.style.pointerEvents = on ? 'none' : ''; el.style.opacity = on ? '.6' : ''; }
   });
 }
-// Trigger DB hanya memecah saat INSERT: UPDATE tidak menyentuh baris pasangannya. Jadi pasangan (grup_id sama, buku Usaha) diubah di sini juga supaya kedua buku tetap sama.
-async function _kasUpdateBarisSplit(r, d) {
-  var sib = (_kasJurnalRaw || []).filter(function(x) { return x.grup_id === r.grup_id && String(x.id) !== String(r.id); });
-  var semua = [r].concat(sib), selesai = [];
-  var lama = function(x) { return { tanggal: x.tanggal, keterangan: x.keterangan, referensi: x.referensi, nominal: x.nominal, debit: x.debit, kredit: x.kredit }; };
-  try {
-    for (var i = 0; i < semua.length; i++) { await dbUpdate('jurnal', semua[i].id, d); selesai.push(semua[i]); }
-  } catch (e) {
-    for (var j = 0; j < selesai.length; j++) { try { await dbUpdate('jurnal', selesai[j].id, lama(selesai[j])); } catch (e2) {} }
-    throw e;
-  }
-}
-
 async function kasEditJurnal(id) {
   // Tampilkan tombol Hapus di modal edit
   var btnHapus = document.getElementById('kas-edit-btn-hapus');
