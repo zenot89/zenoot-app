@@ -4322,7 +4322,7 @@ function _kasAkunPickerRender(q, currentVal) {
   var listEl = document.getElementById('kas-akun-picker-list');
   if (!listEl) return;
   var allowed  = _kasAkunPickerAllowed();
-  var akunList = Object.values(_kasAkunMap || {});
+  var akunList = Object.values(_kasAkunMap || {}).filter(function(a) { return !a.virtual; });   // akun virtual (_KAS_VIRT, hanya untuk tampilan arus kas Buku Pribadi) bukan akun sungguhan: tidak boleh dipilih
   if (allowed && allowed.special === 'penarikan') {
     akunList = akunList.filter(function(a) {
       var isTunai   = akunIsTunai(a);
@@ -4394,7 +4394,10 @@ function _kasAkunPickerRender(q, currentVal) {
     html += '<div class="kas-akun-group">' + kasKelompokLabel(k) + '</div>';
     grouped[k].forEach(function(a) { html += _itemHtml(a); });
   });
-  listEl.innerHTML = html || '<div class="kas-akun-empty">Tidak ditemukan</div>';
+  var _kosongTransfer = _kasAkunPickerCtx && (_kasAkunPickerCtx.tipe === 'prive' || _kasAkunPickerCtx.tipe === 'modal') && !q;
+  listEl.innerHTML = html || (_kosongTransfer
+    ? '<div class="kas-akun-empty">Belum ada akun Kas &amp; Bank untuk sisi ini. Tandai jenis akunnya sebagai Kas &amp; Bank di Kelola Akun › Jenis Akun.</div>'
+    : '<div class="kas-akun-empty">Tidak ditemukan</div>');
 }
 
 function kasAkunPickerSelectItem(item) {
