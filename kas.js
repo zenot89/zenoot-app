@@ -2116,6 +2116,7 @@ function kasShowForm() {
     // Desktop: modal klasik (reuse modal-kas-transaksi sebagai tambah)
     document.getElementById('kas-form-title').innerHTML = '<i class="ti ti-plus"></i> Tambah Transaksi';
     document.getElementById('kas-edit-id').value = '';
+    _kasKunciAkunEdit(false);
     var btnHapus = document.getElementById('kas-edit-btn-hapus');
     if (btnHapus) btnHapus.style.display = 'none';
     (function() {
@@ -2523,7 +2524,7 @@ function kasFilterAkunByTipe(tipe, idDebit, idKredit) {
   var transfer = idDebit === 'kas-jrn-akun-debit' && (tipe === 'prive' || tipe === 'modal');
   function bolehBuku(akun, sisi) {
     if (transfer) return _kasAkunBolehTransfer(akun, tipe, sisi);
-    if (window.ZENOT_PRIBADI && idDebit === 'kas-jrn-akun-debit' && (akun.entitas || 'usaha') !== 'pribadi') return false;   // zenOt Pribadi: pemilih transaksi baru hanya memuat akun Pribadi
+    if (window.ZENOT_PRIBADI && (idDebit === 'kas-jrn-akun-debit' || idDebit === 'kas-edit-akun-debit') && (akun.entitas || 'usaha') !== 'pribadi') return false;   // zenOt Pribadi: pemilih (Tambah & Edit) hanya memuat akun Pribadi
     return !bukuTerpandu || _kasAkunBolehBuku(akun, tipe, sisi, formBuku);
   }
 
@@ -2805,7 +2806,9 @@ async function kasUpdateJurnal() {
   if (!akunDId)         { alert('Akun Debit wajib dipilih!'); return; }
   if (!akunKId)         { alert('Akun Kredit wajib dipilih!'); return; }
   if (akunDId===akunKId){ alert('Akun Debit dan Kredit tidak boleh sama!'); return; }
-  const _vErr = _kasValidasiKelompokAkun(document.getElementById('kas-edit-tipe').value, _kasAkunMap[akunDId], _kasAkunMap[akunKId]);
+  const _rSplit = id ? (_kasJurnalRaw || []).find(x => String(x.id) === String(id)) : null;
+  const _split  = !!(window.ZENOT_PRIBADI && _rSplit && _rSplit.grup_id);   // akun terkunci → aturan kelompok per tipe tidak berlaku (kredit = Ekuitas Pribadi)
+  const _vErr = _split ? null : _kasValidasiKelompokAkun(document.getElementById('kas-edit-tipe').value, _kasAkunMap[akunDId], _kasAkunMap[akunKId]);
   if (_vErr) { alert(_vErr); return; }
   const data = {
     tanggal:        tgl,
@@ -2819,7 +2822,9 @@ async function kasUpdateJurnal() {
     kredit:         nominal,
   };
   try {
-    if (id) { await dbUpdate('jurnal', id, data); } else { await dbInsert('jurnal', data); }
+    if (_split) {
+      await _kasUpdateBarisSplit(_rSplit, { tanggal: data.tanggal, keterangan: data.keterangan, referensi: data.referensi, nominal: nominal, debit: nominal, kredit: nominal });
+    } else if (id) { await dbUpdate('jurnal', id, data); } else { await dbInsert('jurnal', data); }
 
     // Jika pinjaman baru (bukan edit) → insert juga ke tabel hutang
     if (!id && data.tipe === 'pinjaman') {
@@ -3053,12 +3058,33 @@ function kasUpdateSummary(filteredData, allData, periode) {
   if (lblKeluar) lblKeluar.textContent = periode ? ('total kredit kas · ' + periode) : 'total kredit kas · semua periode';
 }
 
+// zenOt Pribadi: baris hasil pemisahan lintas buku (punya grup_id) hanya boleh diubah nominal/tanggal/keterangan/referensi; tipe & akun dikunci
+function _kasKunciAkunEdit(on) {
+  ['kas-edit-tipe-picker', 'picker-edit-debit', 'picker-edit-kredit'].forEach(function(pid) {
+    var el = document.getElementById(pid);
+    if (el) { el.style.pointerEvents = on ? 'none' : ''; el.style.opacity = on ? '.6' : ''; }
+  });
+}
+// Trigger DB hanya memecah saat INSERT: UPDATE tidak menyentuh baris pasangannya. Jadi pasangan (grup_id sama, buku Usaha) diubah di sini juga supaya kedua buku tetap sama.
+async function _kasUpdateBarisSplit(r, d) {
+  var sib = (_kasJurnalRaw || []).filter(function(x) { return x.grup_id === r.grup_id && String(x.id) !== String(r.id); });
+  var semua = [r].concat(sib), selesai = [];
+  var lama = function(x) { return { tanggal: x.tanggal, keterangan: x.keterangan, referensi: x.referensi, nominal: x.nominal, debit: x.debit, kredit: x.kredit }; };
+  try {
+    for (var i = 0; i < semua.length; i++) { await dbUpdate('jurnal', semua[i].id, d); selesai.push(semua[i]); }
+  } catch (e) {
+    for (var j = 0; j < selesai.length; j++) { try { await dbUpdate('jurnal', selesai[j].id, lama(selesai[j])); } catch (e2) {} }
+    throw e;
+  }
+}
+
 async function kasEditJurnal(id) {
   // Tampilkan tombol Hapus di modal edit
   var btnHapus = document.getElementById('kas-edit-btn-hapus');
   if (btnHapus) btnHapus.style.display = 'inline-flex';
   const r = _kasJurnalAll.find(x => String(x.id) === String(id)); if (!r) return;
   document.getElementById('kas-form-title').innerHTML = '<i class="ti ti-edit"></i> Edit Transaksi';
+  _kasKunciAkunEdit(!!(window.ZENOT_PRIBADI && r.grup_id));
   document.getElementById('kas-edit-id').value      = r.id;
   document.getElementById('kas-edit-tgl').value     = r.tanggal ? r.tanggal.split('T')[0] : '';
   document.getElementById('kas-edit-tipe').value    = r.tipe || 'masuk'; kasSyncTipePicker(r.tipe || 'masuk');
