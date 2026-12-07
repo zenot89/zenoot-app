@@ -2961,7 +2961,7 @@ function kasRenderJurnalTabel(data) {
     var akunPort  = isMasuk ? _kasAkunBadgeHtml(akunK) : _kasAkunBadgeHtml(akunD);
     var nominalPort = isMasuk
       ? '<span style="color:var(--ok);font-weight:700">+'+fmtRp(r.debit)+'</span>'
-      : '<span style="color:var(--danger);font-weight:700">-'+fmtRp(r.kredit)+'</span>';
+      : '<span style="color:var(--danger);font-weight:700">'+(window.ZENOT_PRIBADI ? '' : '-')+fmtRp(r.kredit)+'</span>';   // ikon Pribadi: keluar cukup warna merah tanpa tanda minus (hanya teks tampilan; angka hitungan tetap dari r.debit/r.kredit)
 
     return '<tr data-id="'+r.id+'">' +
       '<td style="white-space:nowrap">'+tgl+'</td>' +

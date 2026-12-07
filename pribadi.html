@@ -38,7 +38,14 @@
     '.nav-item[onclick*="\'keuangan\'"],.nav-item[onclick*="\'penutupan-periode\'"],.nav-item[onclick*="\'shopee-auth\'"]{display:none!important}' +
     '#kas-buku-trigger,#kas-buku-dropdown,#kas-jrn-buku-field{display:none!important}' +
     '.akt-seg:has(#akt-buku-usaha){display:none!important}' +
-    '@media (max-width:900px){.kas-toolbar{flex-direction:row!important;align-items:center!important;justify-content:space-between}.kas-tb-row{display:contents!important}}';   /* HP: tombol Buku hilang, jadi Refresh | Bulan | Jurnal Harian satu baris */
+    '@media (max-width:900px){.kas-toolbar{flex-direction:row!important;align-items:center!important;justify-content:space-between}.kas-tb-row{display:contents!important}}' +
+    '@media (max-width:600px) and (orientation:portrait){' +
+      '#kas-jurnal-tbody td{font-size:16px}' +
+      '#kas-jurnal-tbody td:last-child{font-size:17px}' +
+      '#kas-jurnal-tbody .akun-badge{border:none!important;background:none!important;padding:0!important;gap:8px!important;font-size:16px!important}' +
+      '#kas-jurnal-tbody .akt-ico.mini{width:28px;height:28px;font-size:15px}' +
+      '#kas-jurnal-tbody .akt-ico.mini .akt-emoji{font-size:15px}' +
+    '}';   /* HP portrait: font tabel Cash Jurnal lebih besar, kategori tanpa kotak */   /* HP: tombol Buku hilang, jadi Refresh | Bulan | Jurnal Harian satu baris */
   document.head.appendChild(st);
   function navKas() { return tag('.nav-item[onclick*="gotoPage(\'kas\'"]'); }
   document.addEventListener('zenot:page', function (e) {
@@ -263,7 +270,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261207-614729f11d65';
+  window.APP_BUILD = '20261203-408c8a57d8e8';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible
