@@ -2945,19 +2945,28 @@ function kasFilterAkunPilih(id) {
   kasApplyFilter();
 }
 
-// Strip total di bawah tombol (hanya saat filter akun aktif): nama akun, jumlah transaksi, total keluar / masuk; ✕ = kembali ke semua akun
-function _kasFilterSumRender(rows) {
+// Kartu total di bawah tombol (hanya saat filter akun aktif): ikon + nama akun, jumlah transaksi, total, bar persen terhadap pemasukan periode (angka sama dengan kartu Kas Masuk); ✕ = kembali ke semua akun
+function _kasFilterSumRender(rows, periodRows, periode) {
   const el = document.getElementById('kas-filter-sum');
   if (!el) return;
   const akun = _kasFilterAkunId === null ? null : _kasAkunMap[_kasFilterAkunId];
   if (!akun) { el.style.display = 'none'; el.innerHTML = ''; return; }
   let masuk = 0, keluar = 0;
   rows.forEach(r => { if (_kasAkunTampil(r).isMasuk) masuk += Number(r.debit || 0); else keluar += Number(r.kredit || 0); });
-  el.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:var(--cream2);font-size:13px';
-  el.innerHTML = '<b>' + akun.nama + '</b><span style="color:var(--ink3)">· ' + rows.length + ' transaksi</span>' +
-    (keluar ? '<span style="color:var(--danger);font-weight:700">Keluar ' + fmtRpFull(keluar) + '</span>' : '') +
-    (masuk ? '<span style="color:var(--ok);font-weight:700">Masuk ' + fmtRpFull(masuk) + '</span>' : '') +
-    '<button onclick="kasFilterAkunPilih(null)" title="Tampilkan semua akun" style="margin-left:auto;background:none;border:none;font-size:16px;cursor:pointer;color:var(--ink3);padding:0 4px">&#10005;</button>';
+  let pemasukan = 0;
+  _kasKasView(periodRows).forEach(r => { const a = _kasAkunMap[r.akun_debit_id]; if (a && akunIsKas(a)) pemasukan += Number(r.nominal || r.debit || 0); });
+  const utama = keluar || masuk, warna = keluar ? 'var(--danger)' : 'var(--ok)';
+  const pct = pemasukan > 0 ? utama / pemasukan * 100 : null;
+  el.style.cssText = 'display:block;margin:8px 0 2px;padding:12px;border-radius:12px;background:var(--cream2)';
+  el.innerHTML = '<div style="display:flex;align-items:center;gap:10px">' + _kasAkunIkonHtml(akun) +
+      '<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + akun.nama + '</div>' +
+      '<div style="font-size:12px;color:var(--ink3)">' + rows.length + ' transaksi</div></div>' +
+      '<div style="text-align:right"><div style="font-size:16px;font-weight:700;color:' + warna + '">' + fmtRpFull(utama) + '</div>' +
+      (keluar && masuk ? '<div style="font-size:12px;color:var(--ok);font-weight:600">Masuk ' + fmtRpFull(masuk) + '</div>' : '') + '</div>' +
+      '<button onclick="kasFilterAkunPilih(null)" title="Tampilkan semua akun" style="background:none;border:none;font-size:18px;cursor:pointer;color:var(--ink3);padding:0 2px">&#10005;</button></div>' +
+    (pct === null ? '' :
+      '<div style="margin-top:10px;height:8px;border-radius:4px;background:var(--ovl-0_06);overflow:hidden"><div style="height:100%;width:' + Math.min(100, pct).toFixed(1) + '%;background:' + warna + ';border-radius:4px"></div></div>' +
+      '<div style="margin-top:6px;font-size:12px;color:var(--ink3)"><b style="color:' + warna + '">' + pct.toFixed(1).replace('.', ',') + '%</b> dari pemasukan ' + (periode || 'semua periode') + ' (' + fmtRpFull(pemasukan) + ')</div>');
 }
 
 function kasApplyFilter() {
@@ -2969,7 +2978,7 @@ function kasApplyFilter() {
   if (btnF) btnF.classList.toggle('btn-primary', _kasFilterAkunId !== null);
   const tampil = _kasFilterAkunId === null ? filtered : filtered.filter(r => String(_kasAkunTampil(r).akunId) === String(_kasFilterAkunId));
   _kasFilteredData = tampil;
-  _kasFilterSumRender(tampil);
+  _kasFilterSumRender(tampil, filtered, periode);
   kasRenderJurnalTabel(tampil);
   // Kas Masuk/Keluar IKUT filter (ini yang bikin totalnya "ngeri" kalau selalu
   // all-time) — Saldo Kas TETEP dari SEMUA data (_kasJurnalAll), soalnya itu
