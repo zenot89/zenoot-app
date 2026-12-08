@@ -189,8 +189,11 @@ document.getElementById('page-kas').innerHTML = `
       <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0;padding-left:0;padding-right:0;width:100%">
         <span><i class="ti ti-list"></i> Cash Jurnal</span>
         <div class="kas-title-btns" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-          <button class="btn btn-sm" onclick="gotoPage('anggaran',null)" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-chart-pie"></i> Anggaran</button>
-          <button class="btn btn-sm btn-primary" onclick="kasShowForm()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-plus"></i> Tambah Transaksi</button>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button class="btn btn-sm" onclick="gotoPage('anggaran',null)" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-chart-pie"></i> Anggaran</button>
+            ${window.ZENOT_PRIBADI ? '<button class="btn btn-sm" id="kas-filter-akun-btn" onclick="kasFilterAkunOpen()" title="Filter akun" style="position:relative;display:inline-flex;align-items:center;font-size:15px"><i class="ti ti-filter"></i></button>' : ''}
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="kasShowForm()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-plus"></i> ${window.ZENOT_PRIBADI ? 'Transaksi' : 'Tambah Transaksi'}</button>
         </div>
       </div>
     </div>
@@ -2886,13 +2889,71 @@ async function loadKasJurnal() {
   }
 }
 
+// Akun yang ditampilkan di kolom Akun versi HP (sumber dana kalau uang masuk, tujuan kalau uang keluar) + arah uangnya
+function _kasAkunTampil(r) {
+  const akunD = _kasAkunMap[r.akun_debit_id], akunK = _kasAkunMap[r.akun_kredit_id];
+  const kelompokD = akunD ? akunD.kelompok : '', kelompokK = akunK ? akunK.kelompok : '';
+  // zenOt Pribadi (hanya ikon Pribadi, app utama tidak berubah): pengeluaran pribadi yang dibayar langsung usaha dicatat Dr <akun tujuan> / Cr Ekuitas Pribadi (kelompok 'modal').
+  // Itu uang KELUAR ke akun tujuannya (mis. UDUD, BENSIN), bukan uang masuk dari Ekuitas Pribadi → tampilkan akun tujuan.
+  const bayarUsaha = window.ZENOT_PRIBADI && akunK && akunK.peran === 'ekuitas_pribadi' && akunD && !_kasIsKasAkun(akunD);
+  const isMasuk = !bayarUsaha && ((kelompokK === 'pendapatan' || kelompokK === 'modal' || kelompokK === 'kewajiban')
+               || (kelompokD === 'aset' && kelompokK === 'aset')); // transfer antar akun aset
+  return { isMasuk: isMasuk, akun: isMasuk ? akunK : akunD, akunId: isMasuk ? r.akun_kredit_id : r.akun_debit_id };
+}
+
+// ── Filter akun (hanya ikon Pribadi): sheet dari bawah berisi akun yang ada di jurnal periode ini; pilih satu → tabel hanya menampilkan akun itu ──
+let _kasFilterAkunId = null;
+function kasFilterAkunOpen() {
+  const rng = zpRange(_kasPer);
+  const rows = rng ? _kasJurnalAll.filter(r => zpIn(r.tanggal, rng)) : _kasJurnalAll;
+  const per = {};
+  rows.forEach(r => {
+    const t = _kasAkunTampil(r);
+    if (!t.akun) return;
+    const x = per[t.akunId] || (per[t.akunId] = { akun: t.akun, n: 0 });
+    x.n++;
+  });
+  const list = Object.keys(per).map(k => ({ id: k, akun: per[k].akun, n: per[k].n })).sort((a, b) => b.n - a.n || String(a.akun.nama).localeCompare(String(b.akun.nama)));
+  const item = (id, ikon, nama, sub) => '<div onclick="kasFilterAkunPilih(' + (id === null ? 'null' : "'" + id + "'") + ')" style="display:flex;align-items:center;gap:12px;padding:10px 4px;cursor:pointer' + (String(id) === String(_kasFilterAkunId) ? ';font-weight:700' : '') + '">' + ikon +
+    '<div style="flex:1;min-width:0"><div style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + nama + '</div><div style="font-size:12px;color:var(--ink3);font-weight:400">' + sub + '</div></div>' +
+    (String(id) === String(_kasFilterAkunId) ? '<i class="ti ti-check"></i>' : '') + '</div>';
+  let ov = document.getElementById('kas-filter-akun-ov');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'kas-filter-akun-ov';
+    ov.onclick = e => { if (e.target === ov) kasFilterAkunTutup(); };
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = '<div id="kas-filter-akun-sheet" style="background:var(--cream);width:100%;max-width:520px;max-height:75vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease">' +
+    '<div style="padding:8px 0 0"><div style="width:40px;height:4px;border-radius:2px;background:var(--ink4);margin:0 auto 10px"></div>' +
+    '<div style="text-align:center;font-weight:700;font-size:15px;padding-bottom:10px;border-bottom:1px solid var(--ovl-0_06)">Filter Akun</div></div>' +
+    '<div style="overflow-y:auto;padding:4px 16px calc(16px + env(safe-area-inset-bottom))">' +
+    item(null, '<span style="width:36px;height:36px;border-radius:50%;background:var(--cream2);display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-list"></i></span>', 'Semua akun', rows.length + ' transaksi') +
+    list.map(x => item(x.id, _kasAkunIkonHtml(x.akun), x.akun.nama, x.n + ' transaksi')).join('') + '</div></div>';
+  ov.style.display = 'flex';
+  requestAnimationFrame(() => { const sh = document.getElementById('kas-filter-akun-sheet'); if (sh) sh.style.transform = 'translateY(0)'; });
+}
+function kasFilterAkunTutup() {
+  const ov = document.getElementById('kas-filter-akun-ov');
+  if (ov) ov.style.display = 'none';
+}
+function kasFilterAkunPilih(id) {
+  _kasFilterAkunId = id;
+  kasFilterAkunTutup();
+  kasApplyFilter();
+}
+
 function kasApplyFilter() {
   const rng = zpRange(_kasPer);
   const periode = rng ? zpLabel(_kasPer) : '';
   const filtered = rng ? _kasJurnalAll.filter(r => zpIn(r.tanggal, rng)) : _kasJurnalAll;
   _kasCurrentPage = 1;
-  _kasFilteredData = filtered;
-  kasRenderJurnalTabel(filtered);
+  const btnF = document.getElementById('kas-filter-akun-btn');
+  if (btnF) btnF.classList.toggle('btn-primary', _kasFilterAkunId !== null);
+  const tampil = _kasFilterAkunId === null ? filtered : filtered.filter(r => String(_kasAkunTampil(r).akunId) === String(_kasFilterAkunId));
+  _kasFilteredData = tampil;
+  kasRenderJurnalTabel(tampil);
   // Kas Masuk/Keluar IKUT filter (ini yang bikin totalnya "ngeri" kalau selalu
   // all-time) — Saldo Kas TETEP dari SEMUA data (_kasJurnalAll), soalnya itu
   // saldo kas beneran sekarang (kumulatif), bukan angka yang masuk akal
@@ -2949,13 +3010,7 @@ function kasRenderJurnalTabel(data) {
     // Uang MASUK: akun kredit = pendapatan/modal (uang dari luar masuk ke kas)
     // Uang KELUAR: akun debit = beban/kewajiban (uang keluar dari kas)
     // Fallback: akun debit = aset → transfer antar kas (netral, tampil sebagai masuk)
-    var kelompokD = akunD ? akunD.kelompok : '';
-    var kelompokK = akunK ? akunK.kelompok : '';
-    // zenOt Pribadi (hanya ikon Pribadi, app utama tidak berubah): pengeluaran pribadi yang dibayar langsung usaha dicatat Dr <akun tujuan> / Cr Ekuitas Pribadi (kelompok 'modal').
-    // Itu uang KELUAR ke akun tujuannya (mis. UDUD, BENSIN), bukan uang masuk dari Ekuitas Pribadi → tampilkan akun tujuan.
-    var bayarUsaha = window.ZENOT_PRIBADI && akunK && akunK.peran === 'ekuitas_pribadi' && akunD && !_kasIsKasAkun(akunD);
-    var isMasuk = !bayarUsaha && ((kelompokK === 'pendapatan' || kelompokK === 'modal' || kelompokK === 'kewajiban')
-               || (kelompokD === 'aset' && kelompokK === 'aset')); // transfer antar akun aset
+    var isMasuk = _kasAkunTampil(r).isMasuk;
 
     // Akun yang ditampilkan: sumber dana (kredit) kalau masuk, tujuan (debit) kalau keluar
     var akunPort  = isMasuk ? _kasAkunBadgeHtml(akunK) : _kasAkunBadgeHtml(akunD);
