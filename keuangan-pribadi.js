@@ -47,7 +47,7 @@ document.getElementById('page-keuangan-pribadi').innerHTML = `
   </div>
   <div class="kp-cols">
     <div class="card">
-      <div class="card-title"><i class="ti ti-receipt-2"></i> Pengeluaran per Akun</div>
+      <div class="card-title"${window.ZENOT_PRIBADI ? ' style="display:flex;align-items:center;gap:8px"' : ''}><i class="ti ti-receipt-2"></i> Pengeluaran per Akun${window.ZENOT_PRIBADI ? '<button class="btn btn-sm" style="margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap" onclick="gotoPage(\'anggaran-pribadi\',null)"><i class="ti ti-target-arrow"></i> Atur Anggaran</button>' : ''}</div>
       <table class="tbl">
         <thead><tr><th>Akun</th><th style="text-align:right">Realisasi</th><th style="text-align:right">Anggaran</th></tr></thead>
         <tbody id="kp-beban-tbody"><tr><td colspan="3" style="color:var(--ink3);font-style:italic">Memuat...</td></tr></tbody>

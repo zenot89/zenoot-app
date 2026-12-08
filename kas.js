@@ -190,7 +190,7 @@ document.getElementById('page-kas').innerHTML = `
         <span><i class="ti ti-list"></i> Cash Jurnal</span>
         <div class="kas-title-btns" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
           <div style="display:flex;align-items:center;gap:6px">
-            <button class="btn btn-sm" onclick="gotoPage('${window.ZENOT_PRIBADI ? 'anggaran-pribadi' : 'anggaran'}',null)" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-chart-pie"></i> Anggaran</button>
+            ${window.ZENOT_PRIBADI ? '' : '<button class="btn btn-sm" onclick="gotoPage(\'anggaran\',null)" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-chart-pie"></i> Anggaran</button>'}
             ${window.ZENOT_PRIBADI ? '<button class="btn btn-sm" id="kas-filter-akun-btn" onclick="kasFilterAkunOpen()" title="Filter akun" style="position:relative;display:inline-flex;align-items:center;font-size:15px"><i class="ti ti-filter"></i></button>' : ''}
           </div>
           <button class="btn btn-sm btn-primary" onclick="kasShowForm()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-plus"></i> ${window.ZENOT_PRIBADI ? 'Transaksi' : 'Tambah Transaksi'}</button>

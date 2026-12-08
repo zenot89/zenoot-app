@@ -2,7 +2,7 @@
 // Halaman khusus ikon zenOt Pribadi (pribadi.html) untuk mengatur & memantau anggaran akun beban PRIBADI per bulan.
 // Tabel sama dengan Anggaran Beban usaha: kas_anggaran { id, akun_id, bulan 'YYYY-MM', nominal } — di sini hanya akun beban entitas 'pribadi'.
 // Realisasi dihitung oleh kpHitung() (keuangan-pribadi.js) supaya angkanya sama persis dengan halaman Keuangan Pribadi.
-// Nominal disimpan otomatis begitu kolom selesai diisi; kosong / 0 = anggaran akun itu dihapus.
+// Mode LIHAT (bawaan): isian terkunci. Tombol Edit membuka isian; Simpan menyimpan semua perubahan sekaligus, Batal membuangnya. Kosong / 0 = anggaran akun itu dihapus.
 
 document.getElementById('page-anggaran-pribadi').innerHTML = `
   <style>
@@ -20,14 +20,24 @@ document.getElementById('page-anggaran-pribadi').innerHTML = `
     #page-anggaran-pribadi .ap-track { height:8px; border-radius:4px; background:var(--ovl-0_06); overflow:hidden; margin-top:8px; }
     #page-anggaran-pribadi .ap-fill { height:100%; border-radius:4px; width:0; transition:width .3s; }
     #page-anggaran-pribadi .ap-stat { margin-top:5px; font-size:12px; color:var(--ink2); }
+    #page-anggaran-pribadi .ap-aksi { display:none; gap:8px; align-items:center; margin-bottom:12px; }
+    #page-anggaran-pribadi.ap-edit .ap-aksi { display:flex; }
+    #page-anggaran-pribadi.ap-edit .ap-btn-edit, #page-anggaran-pribadi.ap-edit .ap-nav { display:none; }
+    #page-anggaran-pribadi .ap-inp-wrap.ro { border-color:transparent; background:transparent; }
     #page-anggaran-pribadi .ap-note { padding:10px 14px; background:var(--cream2); border:2px dashed var(--ink3); font-size:13px; color:var(--ink2); line-height:1.7; }
   </style>
   <div class="ap-bar">
-    <button class="btn btn-sm" onclick="apKembali()" title="Kembali ke Cash Pribadi"><i class="ti ti-arrow-left"></i></button>
-    <button class="btn btn-sm" onclick="apGeser(-1)" title="Bulan sebelumnya"><i class="ti ti-chevron-left"></i></button>
+    <button class="btn btn-sm" onclick="apKembali()" title="Kembali ke Keuangan Pribadi"><i class="ti ti-arrow-left"></i></button>
+    <button class="btn btn-sm ap-nav" onclick="apGeser(-1)" title="Bulan sebelumnya"><i class="ti ti-chevron-left"></i></button>
     <div class="ap-bulan" id="ap-bulan-label">—</div>
-    <button class="btn btn-sm" onclick="apGeser(1)" title="Bulan berikutnya"><i class="ti ti-chevron-right"></i></button>
+    <button class="btn btn-sm ap-nav" onclick="apGeser(1)" title="Bulan berikutnya"><i class="ti ti-chevron-right"></i></button>
+    <button class="btn btn-sm ap-btn-edit" onclick="apEdit()"><i class="ti ti-pencil"></i> Edit</button>
+  </div>
+  <div class="ap-aksi">
     <button class="btn btn-sm" onclick="apSalin()" title="Isi anggaran yang masih kosong dengan nominal bulan lalu"><i class="ti ti-copy"></i> Bulan lalu</button>
+    <span style="flex:1"></span>
+    <button class="btn btn-sm" onclick="apBatal()">Batal</button>
+    <button class="btn btn-sm btn-primary" onclick="apSimpanSemua()"><i class="ti ti-device-floppy"></i> Simpan</button>
   </div>
   <div id="ap-pesan"></div>
   <div class="ap-grid">
@@ -47,14 +57,23 @@ var _apBulan = zpSingleMonth(zpDefault('bulan-ini'));   // 'YYYY-MM'
 var _apBeban = [];       // hasil kpHitung().beban: { id, nama, kode, real, anggaran }
 var _apAkunMap = {};     // id -> baris kas_akun (untuk ikon)
 var _apRows = {};        // akun_id -> baris kas_anggaran bulan terpilih
+var _apEdit = false;     // true = isian terbuka (mode Edit)
 
 function _apState() { return { mode: 'bulan', hari: '', dari: '', sampai: '', bulan: _apBulan, tahun: '' }; }
 function _apSalahPesan(e) { var p = document.getElementById('ap-pesan'); if (p) p.innerHTML = '<div class="ap-note" style="color:var(--danger);font-weight:700;margin-bottom:10px">' + _kpEsc(e.message || e) + '</div>'; }
 function _apBersihPesan() { var p = document.getElementById('ap-pesan'); if (p) p.innerHTML = ''; }
 
 function apKembali() {
-  gotoPage('kas', document.querySelector('.nav-item[onclick*="gotoPage(\'kas\'"]'));
+  _apModeSet(false);
+  gotoPage('keuangan-pribadi', document.querySelector('.nav-item[onclick*="gotoPage(\'keuangan-pribadi\'"]'));
 }
+
+function _apModeSet(edit) {
+  _apEdit = edit;
+  document.getElementById('page-anggaran-pribadi').classList.toggle('ap-edit', edit);
+}
+function apEdit() { _apModeSet(true); apRender(); }
+function apBatal() { _apModeSet(false); _apBersihPesan(); apLoad(); }
 
 function apGeser(n) {
   var p = _apBulan.split('-'), d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1 + n, 1);
@@ -76,6 +95,7 @@ async function apLoad() {
     _apAkunMap = {}; akun.forEach(function(a) { _apAkunMap[a.id] = a; });
     _apRows = {}; anggaran.forEach(function(r) { _apRows[r.akun_id] = r; });
     _apBeban = kpHitung(akun, jurnal, anggaran, rng).beban.slice().sort(function(a, b) { return b.real - a.real || String(a.nama).localeCompare(String(b.nama)); });
+    _apBeban.forEach(function(b) { b.asli = b.anggaran; });   // nominal tersimpan; b.anggaran ikut isian selama mode Edit
     _apBersihPesan();
     apRender();
   } catch (e) {
@@ -96,9 +116,9 @@ function apRender() {
     return '<div class="ap-row" data-id="' + b.id + '">' +
       '<div class="ap-top">' + (akun ? _kasAkunIkonHtml(akun, 'md') : '') +
         '<div class="ap-nama">' + _kpEsc(b.nama) + '<div class="ap-real" id="ap-real-' + b.id + '"></div></div>' +
-        '<div class="ap-inp-wrap"><span style="font-size:13px;color:var(--ink2)">Rp</span>' +
+        '<div class="ap-inp-wrap' + (_apEdit ? '' : ' ro') + '"><span style="font-size:13px;color:var(--ink2)">Rp</span>' +
           '<input class="ap-inp" id="ap-inp-' + b.id + '" inputmode="numeric" placeholder="0" value="' + (b.anggaran > 0 ? Math.round(b.anggaran).toLocaleString('id-ID') : '') + '"' +
-          ' oninput="apFormat(this)" onchange="apSimpan(\'' + b.id + '\', this)"></div>' +
+          (_apEdit ? ' oninput="apInput(\'' + b.id + '\', this)"' : ' readonly') + '></div>' +
       '</div>' +
       '<div class="ap-track"><div class="ap-fill" id="ap-fill-' + b.id + '"></div></div>' +
       '<div class="ap-stat" id="ap-stat-' + b.id + '"></div>' +
@@ -135,47 +155,57 @@ function apRingkas() {
   set2('ap-sisa-sub', total > 0 && real > total ? 'anggaran terlampaui' : 'anggaran − terpakai');
 }
 
-function apFormat(el) {
+// Mode Edit: format ribuan + hitung ulang kartu/bar langsung dari isian (belum disimpan sebelum tombol Simpan)
+function apInput(akunId, el) {
   var d = el.value.replace(/\D/g, '');
   el.value = d ? parseInt(d, 10).toLocaleString('id-ID') : '';
+  var b = _apBeban.filter(function(x) { return String(x.id) === String(akunId); })[0];
+  if (b) { b.anggaran = parseInt(d, 10) || 0; apRingkas(); }
 }
 
-async function apSimpan(akunId, el) {
-  var nominal = parseInt(String(el.value).replace(/\D/g, ''), 10) || 0;
-  var ada = _apRows[akunId];
+// Simpan semua perubahan sekaligus: hanya akun yang nominalnya berubah dari yang tersimpan
+async function apSimpanSemua() {
   try {
-    if (nominal > 0) {
-      var payload = { akun_id: akunId, bulan: _apBulan, nominal: nominal };
-      if (ada) { await dbUpdate('kas_anggaran', ada.id, payload); ada.nominal = nominal; }
-      else { var baru = await dbInsert('kas_anggaran', payload); _apRows[akunId] = baru[0] || payload; }
-    } else if (ada) {
-      await dbDelete('kas_anggaran', ada.id, true);
-      delete _apRows[akunId];
+    for (var i = 0; i < _apBeban.length; i++) {
+      var b = _apBeban[i], ada = _apRows[b.id], nominal = b.anggaran || 0;
+      if (nominal === (b.asli || 0)) continue;
+      if (nominal > 0) {
+        var payload = { akun_id: b.id, bulan: _apBulan, nominal: nominal };
+        if (ada) await dbUpdate('kas_anggaran', ada.id, payload); else await dbInsert('kas_anggaran', payload);
+      } else if (ada) {
+        await dbDelete('kas_anggaran', ada.id, true);
+      }
     }
-    var b = _apBeban.filter(function(x) { return String(x.id) === String(akunId); })[0];
-    if (b) b.anggaran = nominal;
+    _apModeSet(false);
     _apBersihPesan();
-    apRingkas();
+    apLoad();
   } catch (e) {
     _apSalahPesan('Gagal simpan: ' + e.message);
   }
 }
 
-// Isi anggaran yang masih KOSONG di bulan ini dengan nominal bulan lalu (yang sudah terisi tidak ditimpa)
+// Mode Edit: isi kolom anggaran yang masih KOSONG dengan nominal bulan lalu (belum disimpan; yang sudah terisi tidak ditimpa)
 async function apSalin() {
   var p = _apBulan.split('-'), d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 2, 1);
   var lalu = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   try {
-    var sumber = await dbGet('kas_anggaran', '&bulan=eq.' + lalu);
-    var perlu = sumber.filter(function(r) { return !_apRows[r.akun_id] && Number(r.nominal) > 0 && _apBeban.some(function(b) { return String(b.id) === String(r.akun_id); }); });
-    if (!perlu.length) { _apSalahPesan('Tidak ada anggaran bulan lalu yang bisa disalin (bulan lalu kosong, atau semua akun sudah terisi).'); return; }
-    for (var i = 0; i < perlu.length; i++) await dbInsert('kas_anggaran', { akun_id: perlu[i].akun_id, bulan: _apBulan, nominal: perlu[i].nominal });
-    apLoad();
+    var sumber = await dbGet('kas_anggaran', '&bulan=eq.' + lalu), terisi = 0;
+    sumber.forEach(function(r) {
+      var b = _apBeban.filter(function(x) { return String(x.id) === String(r.akun_id); })[0];
+      if (!b || b.anggaran > 0 || !(Number(r.nominal) > 0)) return;
+      b.anggaran = Number(r.nominal);
+      var el = document.getElementById('ap-inp-' + b.id);
+      if (el) el.value = Math.round(b.anggaran).toLocaleString('id-ID');
+      terisi++;
+    });
+    if (!terisi) { _apSalahPesan('Tidak ada anggaran bulan lalu yang bisa disalin (bulan lalu kosong, atau semua akun sudah terisi).'); return; }
+    _apBersihPesan();
+    apRingkas();
   } catch (e) {
     _apSalahPesan('Gagal menyalin: ' + e.message);
   }
 }
 
 document.addEventListener('zenot:page', function(e) {
-  if (e.detail.page === 'anggaran-pribadi') setTimeout(apLoad, 50);
+  if (e.detail.page === 'anggaran-pribadi') { _apModeSet(false); setTimeout(apLoad, 50); }
 });
