@@ -1260,7 +1260,9 @@ function _kasKasView(rows) {
       out.push(base('a', 'v-kas', 'v-dari'), base('b', r.akun_debit_id, 'v-kas'));
     } else if (debitEkp && !_kasIsKasAkun(aK)) {    // pribadi menyetor ke usaha dari akun non-kas: keluar (Setor ke Usaha) lalu masuk dari akun itu
       out.push(base('a', 'v-ke', 'v-kas'), base('b', 'v-kas', r.akun_kredit_id));
-    } else out.push(r);
+    } else if (kreditEkp) out.push(Object.assign({}, r, { akun_kredit_id: 'v-dari' }));   // Ambil Prive masuk ke kas pribadi: label sama dengan belanja yang dibayar usaha
+    else if (debitEkp) out.push(Object.assign({}, r, { akun_debit_id: 'v-ke' }));          // Setor Modal keluar dari kas pribadi
+    else out.push(r);
   });
   return out;
 }
@@ -3338,8 +3340,8 @@ function kasRenderLabaRugi(data) {
   const fmtRp = v => fmtRpFull(Math.abs(v));
   const sal = a => saldoMap[a.id] || {debit:0,kredit:0};
   const akunBuku  = Object.values(_kasAkunMap).filter(a => !a.virtual && _kasBukuOk(a.entitas));
-  const akunPend  = akunBuku.filter(a => a.kelompok === 'pendapatan');
-  const akunBeban = akunBuku.filter(a => a.kelompok === 'beban');
+  const akunPend  = akunBuku.filter(a => a.kelompok === 'pendapatan' && !a.peran);   // akun jembatan (Prive / Ekuitas Pribadi) dihitung lewat perannya di bawah, bukan lewat kelompok
+  const akunBeban = akunBuku.filter(a => a.kelompok === 'beban' && !a.peran);
   const akunPeran = peran => akunBuku.find(a => a.peran === peran);
   const note = document.getElementById('kas-lap-note');
   const baris = (nama, nilai, warna) => `<tr class="lap-sub"><td>${nama}</td><td style="text-align:right${warna ? ';color:' + warna : ''}">${fmtRp(nilai)}</td></tr>`;
