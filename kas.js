@@ -4834,6 +4834,27 @@ document.addEventListener('zenot:page', function(e) {
     if (stickyHdr) initSwipeCollapse(stickyHdr, topBar, 50, 'kas-topbar-collapsed');
     // Swipe di summary juga
     if (summary) initSwipeCollapse(summary, topBar, 50, 'kas-topbar-collapsed');
+    // Ikon Pribadi, tab Cashflow: top-bar yang menciut dibuka lagi dengan 2x usap cepat ke bawah di kotak Cashflow (tab ini tidak punya zona usap lain)
+    var cfCard = document.querySelector('#kas-panel-cashflow .card');
+    if (cfCard && window.ZENOT_PRIBADI) _kasSwipeBawah2x(cfCard, topBar);
+  }
+  function _kasSwipeBawah2x(zone, topBar) {
+    if (zone._kasSwipe2x) return;
+    zone._kasSwipe2x = true;
+    var y0 = 0, x0 = 0, lacak = false, terakhir = 0;
+    zone.addEventListener('touchstart', function(e) {
+      if (e.target.closest('button')) return;
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; lacak = true;
+    }, { passive: true });
+    zone.addEventListener('touchend', function(e) {
+      if (!lacak) return;
+      lacak = false;
+      var dy = e.changedTouches[0].clientY - y0, dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > Math.abs(dy) || dy < 50) return;   // hanya usapan ke bawah yang cukup panjang
+      var kini = Date.now();
+      if (kini - terakhir < 700) { topBar.classList.remove('kas-topbar-collapsed'); terakhir = 0; }
+      else terakhir = kini;
+    }, { passive: true });
   }
   setTimeout(_kasInitSwipe, 300);
   document.addEventListener('zenot:page', function(e) {
