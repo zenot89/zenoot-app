@@ -196,6 +196,7 @@ document.getElementById('page-kas').innerHTML = `
           <button class="btn btn-sm btn-primary" onclick="kasShowForm()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-plus"></i> ${window.ZENOT_PRIBADI ? 'Transaksi' : 'Tambah Transaksi'}</button>
         </div>
       </div>
+      ${window.ZENOT_PRIBADI ? '<div id="kas-filter-sum" style="display:none"></div>' : ''}
     </div>
     <div id="kas-jurnal-tbl-wrap">
       <table class="tbl">
@@ -2944,6 +2945,21 @@ function kasFilterAkunPilih(id) {
   kasApplyFilter();
 }
 
+// Strip total di bawah tombol (hanya saat filter akun aktif): nama akun, jumlah transaksi, total keluar / masuk; ✕ = kembali ke semua akun
+function _kasFilterSumRender(rows) {
+  const el = document.getElementById('kas-filter-sum');
+  if (!el) return;
+  const akun = _kasFilterAkunId === null ? null : _kasAkunMap[_kasFilterAkunId];
+  if (!akun) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  let masuk = 0, keluar = 0;
+  rows.forEach(r => { if (_kasAkunTampil(r).isMasuk) masuk += Number(r.debit || 0); else keluar += Number(r.kredit || 0); });
+  el.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:var(--cream2);font-size:13px';
+  el.innerHTML = '<b>' + akun.nama + '</b><span style="color:var(--ink3)">· ' + rows.length + ' transaksi</span>' +
+    (keluar ? '<span style="color:var(--danger);font-weight:700">Keluar ' + fmtRpFull(keluar) + '</span>' : '') +
+    (masuk ? '<span style="color:var(--ok);font-weight:700">Masuk ' + fmtRpFull(masuk) + '</span>' : '') +
+    '<button onclick="kasFilterAkunPilih(null)" title="Tampilkan semua akun" style="margin-left:auto;background:none;border:none;font-size:16px;cursor:pointer;color:var(--ink3);padding:0 4px">&#10005;</button>';
+}
+
 function kasApplyFilter() {
   const rng = zpRange(_kasPer);
   const periode = rng ? zpLabel(_kasPer) : '';
@@ -2953,6 +2969,7 @@ function kasApplyFilter() {
   if (btnF) btnF.classList.toggle('btn-primary', _kasFilterAkunId !== null);
   const tampil = _kasFilterAkunId === null ? filtered : filtered.filter(r => String(_kasAkunTampil(r).akunId) === String(_kasFilterAkunId));
   _kasFilteredData = tampil;
+  _kasFilterSumRender(tampil);
   kasRenderJurnalTabel(tampil);
   // Kas Masuk/Keluar IKUT filter (ini yang bikin totalnya "ngeri" kalau selalu
   // all-time) — Saldo Kas TETEP dari SEMUA data (_kasJurnalAll), soalnya itu

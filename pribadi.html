@@ -39,7 +39,7 @@
     '#kas-buku-trigger,#kas-buku-dropdown,#kas-jrn-buku-field{display:none!important}' +
     '.kas-tipe-cell[onclick*="\'prive\'"],.kas-tipe-cell[onclick*="\'modal\'"],.kp-prive-btn{display:none!important}' +   /* Ambil Prive / Setor Modal hanya dicatat dari app utama (Buku Usaha) */
     '.akt-seg:has(#akt-buku-usaha){display:none!important}' +
-    '@media (max-width:900px){.kas-toolbar{flex-direction:row!important;align-items:center!important;justify-content:space-between}.kas-tb-row{display:contents!important}}' +
+    '@media (max-width:900px){.kas-toolbar{flex-direction:row!important;align-items:center!important;justify-content:space-between}.kas-tb-row{display:contents!important}#kas-bulan-wrap{margin-right:auto}#kas-sticky-header .card-title>span:first-child{display:none}}' +
     '@media (max-width:600px) and (orientation:portrait){' +
       '#kas-jurnal-tbody td{font-size:16px}' +
       '#kas-jurnal-tbody td:last-child{font-size:17px}' +
@@ -271,7 +271,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261208-9489dcfa1948';
+  window.APP_BUILD = '20261203-408c8a57d8e8';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible
