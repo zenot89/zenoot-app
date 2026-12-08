@@ -29,7 +29,7 @@
    Data tetap satu Supabase yang sama. Hanya soal TAMPILAN: menu usaha disembunyikan, Kas & Jurnal terkunci di Buku Pribadi (kas.js: window.ZENOT_PRIBADI). */
 (function () {
   window.ZENOT_PRIBADI = true;
-  var ALLOW = ['kas', 'keuangan-pribadi'];
+  var ALLOW = ['kas', 'keuangan-pribadi', 'anggaran-pribadi'];
   function tag(sel) { return document.querySelector(sel); }
   var st = document.createElement('style');
   st.textContent =
@@ -207,6 +207,7 @@
     <div id="page-restock" class="page"></div>
     <div id="page-stok-masuk" class="page"></div>
     <div id="page-keuangan-pribadi" class="page"></div>
+    <div id="page-anggaran-pribadi" class="page"></div>
     <div id="page-kas" class="page"></div>
     <div id="page-gadag" class="page"></div>
     <div id="page-jurnal-penjualan" class="page"></div>
@@ -271,7 +272,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261208-e4a0cf1c7baf';
+  window.APP_BUILD = '20261203-408c8a57d8e8';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible
@@ -280,7 +281,7 @@
     var v = window.APP_BUILD;
     var scripts = [
       'dialog.js','rough-ui.js','supabase.js','app.js','periode-picker.js','dashboard.js',
-      'produk.js','stok.js','discontinue.js','restock.js','stok-masuk.js','kas.js','keuangan-pribadi.js','gadag.js',
+      'produk.js','stok.js','discontinue.js','restock.js','stok-masuk.js','kas.js','keuangan-pribadi.js','anggaran-pribadi.js','gadag.js',
       'jurnal-penjualan.js','produk-terjual.js',
       'channel-master.js',
       'shopee-auth.js','shopee-sync.js','networth.js',

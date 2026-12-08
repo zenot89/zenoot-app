@@ -105,7 +105,7 @@ function kpHitung(akun, jurnal, anggaran, rng) {
       out.kwj.push({ nama: a.nama, kode: a.kode, saldo: sk });
       out.kwjTotal += Math.max(0, sk);
     } else if (a.kelompok === 'beban') {
-      out.beban.push({ nama: a.nama, kode: a.kode, real: s.real, anggaran: ang[a.id] || 0 });
+      out.beban.push({ id: a.id, nama: a.nama, kode: a.kode, real: s.real, anggaran: ang[a.id] || 0 });
       out.keluar += s.real;
       out.anggaranTotal += ang[a.id] || 0;
     }
