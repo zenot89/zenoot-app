@@ -56,7 +56,7 @@
   var n = 0;
   (function buka() {
     var pk = document.getElementById('page-kas');
-    if (typeof gotoPage === 'function' && pk && pk.children.length) { gotoPage('kas', navKas()); return; }
+    if (typeof gotoPage === 'function' && pk && pk.children.length) { pageMap.kas.title = 'Cash Pribadi'; gotoPage('kas', navKas()); return; }
     if (++n < 200) setTimeout(buka, 100);
   })();
 })();
@@ -120,7 +120,7 @@
       <span class="nav-group-arrow">▾</span>
     </div>
     <div class="nav-group-body">
-      <button class="nav-item" onclick="gotoPage('kas',this)"><span class="ni-icon"><i class="ti ti-cash"></i></span><span class="ni-label">Kas &amp; Jurnal</span></button>
+      <button class="nav-item" onclick="gotoPage('kas',this)"><span class="ni-icon"><i class="ti ti-cash"></i></span><span class="ni-label">Cash Pribadi</span></button>
       <button class="nav-item" onclick="gotoPage('keuangan-pribadi',this)"><span class="ni-icon"><i class="ti ti-user-dollar"></i></span><span class="ni-label">Keuangan Pribadi</span></button>
       <button class="nav-item" onclick="gotoPage('gadag',this)"><span class="ni-icon"><i class="ti ti-scissors"></i></span><span class="ni-label">Gadag</span></button>
       <button class="nav-item" onclick="gotoPage('cost-produksi',this)"><span class="ni-icon"><i class="ti ti-chart-donut"></i></span><span class="ni-label">Cost Produksi</span></button>
@@ -271,7 +271,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261208-464c54cf35c7';
+  window.APP_BUILD = '20261203-408c8a57d8e8';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible
