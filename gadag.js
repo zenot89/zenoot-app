@@ -766,7 +766,9 @@ document.getElementById('page-gadag').innerHTML = `
 <div class="card">
   <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
     <span id="gdg-pend-count" style="font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase">— catatan</span>
-    <button class="btn btn-sm btn-primary" onclick="gdgShowPendapatanModal()"><i class="ti ti-plus"></i> Catatan Pendapatan</button>
+    ${window.ZENOT_PRIBADI
+      ? '<span style="display:flex;gap:6px"><button class="btn btn-sm" style="font-size:12px;padding:6px 10px" onclick="gdgBayaranBuka()"><i class="ti ti-cash-banknote"></i> Bayaran</button><button class="btn btn-sm btn-primary" style="font-size:12px;padding:6px 10px" onclick="gdgShowPendapatanModal()"><i class="ti ti-plus"></i> Income</button></span>'
+      : '<button class="btn btn-sm btn-primary" onclick="gdgShowPendapatanModal()"><i class="ti ti-plus"></i> Catatan Pendapatan</button>'}
   </div>
   <div class="tbl-wrap" style="overflow-x:auto">
     <table class="tbl">
@@ -2885,6 +2887,88 @@ function gdgRenderPendapatan() {
     </tr>`;
   }).join('');
   _gdgInitLongPress('gdg-pend-tbody');
+}
+
+// ─── BAYARAN (hanya ikon Pribadi) ─────────────────────────────
+// Saat bayaran Gadag cair: jurnal Uang Masuk di Buku Pribadi, Debit = akun kas pribadi (dipilih tiap kali), Kredit = akun Pendapatan Pribadi bernama "Gadag".
+// Nominal terisi otomatis dari total Catatan Pendapatan minggu berjalan (bisa diubah). Tidak ada penanda "sudah dibayar": klik Simpan = selesai.
+async function gdgBayaranBuka() {
+  let akun;
+  try { akun = await dbGetAkun('&order=kode.asc'); } catch (e) { alert('Gagal memuat akun: ' + e.message); return; }
+  akun = akun || [];
+  const akunGadag = akun.filter(a => (a.entitas || 'usaha') === 'pribadi' && a.kelompok === 'pendapatan' && String(a.nama || '').trim().toLowerCase() === 'gadag')[0];
+  if (!akunGadag) { alert('Akun "Gadag" belum ada. Buka Cash Pribadi › Kelola Akun › Tambah Akun: Kelompok Pendapatan, Buku Pribadi, nama Gadag.'); return; }
+  const kasList = akun.filter(a => (a.entitas || 'usaha') === 'pribadi' && akunIsKas(a) && !a.peran);
+  if (!kasList.length) { alert('Belum ada akun kas pribadi. Tandai jenis akun kas pribadi sebagai Kas & Bank di Kelola Akun › Jenis Akun.'); return; }
+
+  const wkStart = gdgWGetMonday(new Date()), wkEnd = new Date(wkStart); wkEnd.setDate(wkStart.getDate() + 6);
+  const isoMulai = gdgWToISO(wkStart), isoAkhir = gdgWToISO(wkEnd);
+  const totalMinggu = _gdgPendapatanList.filter(p => p.tanggal >= isoMulai && p.tanggal <= isoAkhir).reduce((n, p) => n + (Number(p.total) || 0), 0);
+  let terakhir = null; try { terakhir = localStorage.getItem('gdg_bayaran_akun'); } catch (e) {}
+  const pilih = kasList.filter(a => String(a.id) === terakhir)[0] || (kasList.length === 1 ? kasList[0] : null);
+
+  let ov = document.getElementById('gdg-bayaran-ov');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'gdg-bayaran-ov';
+    ov.onclick = e => { if (e.target === ov) gdgBayaranTutup(); };
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+    document.body.appendChild(ov);
+  }
+  ov._akunGadagId = akunGadag.id;
+  ov._akunKasId = pilih ? String(pilih.id) : '';
+  const inp = 'width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ink4);border-radius:8px;background:var(--cream2);font-size:16px;font-family:inherit;color:inherit';
+  const lbl = 'display:block;font-size:12px;font-weight:700;color:var(--ink2);text-transform:uppercase;margin:12px 0 4px';
+  ov.innerHTML = '<div id="gdg-bayaran-sheet" style="background:var(--cream);color:var(--ink);width:100%;max-width:520px;max-height:90vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:8px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .22s ease">' +
+    '<div style="width:40px;height:4px;border-radius:2px;background:var(--ink4);margin:0 auto 10px"></div>' +
+    '<div style="text-align:center;font-weight:700;font-size:15px;padding-bottom:6px">Bayaran Gadag</div>' +
+    '<label style="' + lbl + '">Tanggal</label><input type="date" id="gdg-bay-tgl" style="' + inp + '" value="' + gdgWToISO(new Date()) + '">' +
+    '<label style="' + lbl + '">Nominal</label><input id="gdg-bay-nominal" inputmode="numeric" style="' + inp + '" value="' + (totalMinggu > 0 ? Math.round(totalMinggu).toLocaleString('id-ID') : '') + '" oninput="this.value=this.value.replace(/\\D/g,\'\').replace(/\\B(?=(\\d{3})+(?!\\d))/g,\'.\')">' +
+    '<div style="font-size:12px;color:var(--ink3);margin-top:4px">Total catatan minggu ini ' + gdgFmt(totalMinggu) + ' — bisa diubah</div>' +
+    '<label style="' + lbl + '">Masuk ke akun</label><div id="gdg-bay-akun">' + kasList.map(a =>
+      '<div onclick="gdgBayaranPilihAkun(\'' + a.id + '\')" data-id="' + a.id + '" style="display:flex;align-items:center;gap:10px;padding:10px 4px;cursor:pointer;border-bottom:1px solid var(--ovl-0_06)">' +
+      (typeof _kasAkunIkonHtml === 'function' ? _kasAkunIkonHtml(a) : '') + '<span style="flex:1;font-size:15px">' + a.nama + '</span><i class="ti ti-check" style="visibility:hidden"></i></div>').join('') + '</div>' +
+    '<label style="' + lbl + '">Keterangan</label><input id="gdg-bay-ket" style="' + inp + '" value="Bayaran Gadag">' +
+    '<div style="display:flex;gap:8px;margin-top:16px"><button class="btn" style="flex:1" onclick="gdgBayaranTutup()">Batal</button><button class="btn btn-primary" style="flex:2" id="gdg-bay-simpan" onclick="gdgBayaranSimpan()">Simpan</button></div></div>';
+  ov.style.display = 'flex';
+  gdgBayaranPilihAkun(ov._akunKasId);
+  requestAnimationFrame(() => { const sh = document.getElementById('gdg-bayaran-sheet'); if (sh) sh.style.transform = 'translateY(0)'; });
+}
+function gdgBayaranTutup() {
+  const ov = document.getElementById('gdg-bayaran-ov');
+  if (ov) ov.style.display = 'none';
+}
+function gdgBayaranPilihAkun(id) {
+  const ov = document.getElementById('gdg-bayaran-ov');
+  if (!ov) return;
+  ov._akunKasId = String(id || '');
+  document.querySelectorAll('#gdg-bay-akun [data-id]').forEach(el => {
+    const on = el.getAttribute('data-id') === ov._akunKasId;
+    el.style.fontWeight = on ? '700' : '';
+    el.querySelector('.ti-check').style.visibility = on ? 'visible' : 'hidden';
+  });
+}
+async function gdgBayaranSimpan() {
+  const ov = document.getElementById('gdg-bayaran-ov');
+  const tgl = document.getElementById('gdg-bay-tgl').value;
+  const nominal = parseInt(String(document.getElementById('gdg-bay-nominal').value).replace(/\D/g, ''), 10) || 0;
+  if (!tgl)            { alert('Tanggal wajib diisi!'); return; }
+  if (nominal <= 0)    { alert('Nominal harus lebih dari 0.'); return; }
+  if (!ov._akunKasId)  { alert('Pilih akun tujuan dulu.'); return; }
+  const btn = document.getElementById('gdg-bay-simpan');
+  btn.disabled = true;
+  try {
+    await dbInsert('jurnal', {
+      tanggal: tgl, keterangan: document.getElementById('gdg-bay-ket').value.trim() || 'Bayaran Gadag', referensi: null, tipe: 'masuk',
+      akun_debit_id: ov._akunKasId, akun_kredit_id: ov._akunGadagId, nominal: nominal, debit: nominal, kredit: nominal,
+    });
+    try { localStorage.setItem('gdg_bayaran_akun', ov._akunKasId); } catch (e) {}
+    gdgBayaranTutup();
+    alert('Bayaran ' + gdgFmt(nominal) + ' dicatat sebagai pemasukan Gadag.');
+  } catch (e) {
+    btn.disabled = false;
+    alert('Gagal simpan: ' + e.message);
+  }
 }
 
 // ─── LONG-PRESS baris tabel → buka modal dalam mode EDIT ─────
