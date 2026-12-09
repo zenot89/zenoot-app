@@ -29,12 +29,12 @@
    Data tetap satu Supabase yang sama. Hanya soal TAMPILAN: menu usaha disembunyikan, Kas & Jurnal terkunci di Buku Pribadi (kas.js: window.ZENOT_PRIBADI). */
 (function () {
   window.ZENOT_PRIBADI = true;
-  var ALLOW = ['kas', 'keuangan-pribadi', 'anggaran-pribadi'];
+  var ALLOW = ['kas', 'keuangan-pribadi', 'anggaran-pribadi', 'gadag'];
   function tag(sel) { return document.querySelector(sel); }
   var st = document.createElement('style');
   st.textContent =
     '#group-ops,#group-zanalisis,#group-db{display:none!important}' +
-    '.nav-item[onclick*="\'gadag\'"],.nav-item[onclick*="\'cost-produksi\'"],.nav-item[onclick*="\'hutang-supplier\'"],' +
+    '.nav-item[onclick*="\'cost-produksi\'"],.nav-item[onclick*="\'hutang-supplier\'"],' +
     '.nav-item[onclick*="\'keuangan\'"],.nav-item[onclick*="\'penutupan-periode\'"],.nav-item[onclick*="\'shopee-auth\'"]{display:none!important}' +
     '#kas-buku-trigger,#kas-buku-dropdown,#kas-jrn-buku-field{display:none!important}' +
     '.kas-tipe-cell[onclick*="\'prive\'"],.kas-tipe-cell[onclick*="\'modal\'"],#page-keuangan-pribadi .kp-bar .kp-row:last-child{display:none!important}' +   /* Ambil Prive / Setor Modal hanya dicatat dari app utama (Buku Usaha); Keuangan Pribadi hanya baca, mencatat lewat Cash Pribadi */
@@ -121,8 +121,8 @@
     </div>
     <div class="nav-group-body">
       <button class="nav-item" onclick="gotoPage('kas',this)"><span class="ni-icon"><i class="ti ti-cash"></i></span><span class="ni-label">Cash Pribadi</span></button>
-      <button class="nav-item" onclick="gotoPage('keuangan-pribadi',this)"><span class="ni-icon"><i class="ti ti-user-dollar"></i></span><span class="ni-label">Keuangan Pribadi</span></button>
       <button class="nav-item" onclick="gotoPage('gadag',this)"><span class="ni-icon"><i class="ti ti-scissors"></i></span><span class="ni-label">Gadag</span></button>
+      <button class="nav-item" onclick="gotoPage('keuangan-pribadi',this)"><span class="ni-icon"><i class="ti ti-user-dollar"></i></span><span class="ni-label">Keuangan Pribadi</span></button>
       <button class="nav-item" onclick="gotoPage('cost-produksi',this)"><span class="ni-icon"><i class="ti ti-chart-donut"></i></span><span class="ni-label">Cost Produksi</span></button>
       <button class="nav-item" onclick="gotoPage('hutang-supplier',this)"><span class="ni-icon"><i class="ti ti-truck-delivery"></i></span><span class="ni-label">Hutang Barang</span></button>
       <button class="nav-item" onclick="gotoPage('keuangan',this)"><span class="ni-icon"><i class="ti ti-building-bank"></i></span><span class="ni-label">Hutang Aing</span></button>
@@ -272,7 +272,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261208-8ff406a1a575';
+  window.APP_BUILD = '20261203-408c8a57d8e8';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible
