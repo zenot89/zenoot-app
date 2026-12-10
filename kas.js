@@ -133,6 +133,7 @@ document.getElementById('page-kas').innerHTML = `
     #kas-jurnal-tbl-wrap .kas-col-debit,
     #kas-jurnal-tbl-wrap .kas-col-kredit { display:none !important; }
     #kas-jurnal-tbl-wrap .kas-col-portrait { display:table-cell !important; }
+    #kas-jurnal-tbody .akun-badge { border:none !important; background:none !important; padding:0 !important; gap:8px !important; font-size:16px !important; }   /* chip akun di HP: tanpa kotak, font 16px (sama dengan zenOt Pribadi) */
     #kas-jurnal-tbl-wrap table { min-width:unset; width:100%; }
   }
   /* Default: kolom portrait tersembunyi di laptop/landscape */

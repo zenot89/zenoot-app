@@ -217,3 +217,4 @@ Ada 3 repo GitHub terpisah, jangan sampai file ketuker:
 - Kas Masuk/Kas Keluar (`kasUpdateSummary`) tidak menghitung transaksi yang kedua sisinya akun kas (transfer bank ↔ cash/tunai, Penarikan Tunai); itu hanya pindah kantong. Saldo Kas tetap dihitung dari semua sisi (selisihnya nol).
 - Cash Jurnal Pribadi: judul kartu "Jurnal Pribadi" tampil di kiri (tombol Akun + Transaksi di kanan); kotak centang "Akun uang tunai" di Edit Akun diberi ukuran 22px + accent-color agar jelas.
 - Cash Pribadi (HP): judul "Jurnal Pribadi" sejajar 1 baris dengan tombol Akun + Transaksi (override CSS di pribadi.html; app utama tetap judul di atas, tombol di baris bawah).
+- Chip akun di tabel jurnal HP (portrait) tanpa kotak, font 16px; aturan ada di kas.js (dipakai bersama app utama dan Pribadi). Desktop tetap berkotak.
