@@ -189,9 +189,9 @@ document.getElementById('page-kas').innerHTML = `
       <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0;padding-left:0;padding-right:0;width:100%">
         <span><i class="ti ti-list"></i> Cash Jurnal</span>
         <div class="kas-title-btns" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-          <div style="display:flex;align-items:center;gap:6px">
+          <div style="display:flex;align-items:center;gap:6px${window.ZENOT_PRIBADI ? ';margin-left:auto' : ''}">
             ${window.ZENOT_PRIBADI ? '' : '<button class="btn btn-sm" onclick="gotoPage(\'anggaran\',null)" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-chart-pie"></i> Anggaran</button>'}
-            ${window.ZENOT_PRIBADI ? '<button class="btn btn-sm" id="kas-filter-akun-btn" onclick="kasFilterAkunOpen()" title="Filter akun" style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;font-size:22px"><i class="ti ti-filter"></i></button>' : ''}
+            ${window.ZENOT_PRIBADI ? '<button class="btn btn-sm" id="kas-filter-akun-btn" onclick="kasFilterAkunOpen()" title="Filter akun" style="position:relative;display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-filter"></i> Akun</button>' : ''}
           </div>
           <button class="btn btn-sm btn-primary" onclick="kasShowForm()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-plus"></i> ${window.ZENOT_PRIBADI ? 'Transaksi' : 'Tambah Transaksi'}</button>
         </div>
