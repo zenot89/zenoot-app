@@ -187,7 +187,7 @@ document.getElementById('page-kas').innerHTML = `
     <!-- Sticky header dalam card: judul + Anggaran + Tambah Transaksi -->
     <div id="kas-sticky-header">
       <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0;padding-left:0;padding-right:0;width:100%">
-        <span><i class="ti ti-list"></i> Cash Jurnal</span>
+        <span><i class="ti ti-list"></i> ${window.ZENOT_PRIBADI ? 'Jurnal Pribadi' : 'Cash Jurnal'}</span>
         <div class="kas-title-btns" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
           <div style="display:flex;align-items:center;gap:6px${window.ZENOT_PRIBADI ? ';margin-left:auto' : ''}">
             ${window.ZENOT_PRIBADI ? '' : '<button class="btn btn-sm" onclick="gotoPage(\'anggaran\',null)" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-chart-pie"></i> Anggaran</button>'}
@@ -914,7 +914,7 @@ function _kasInjectSheets() {
         <div id="akun-warna-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
         <input type="hidden" id="akun-ikon"><input type="hidden" id="akun-warna">
       </div>
-      <div class="form-group" id="akun-tunai-wrap" style="flex:1 1 100%;display:none"><label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer"><input type="checkbox" id="akun-tunai"> Akun uang tunai <span style="color:var(--ink3);font-weight:400">(dipakai untuk Penarikan Tunai)</span></label></div>
+      <div class="form-group" id="akun-tunai-wrap" style="flex:1 1 100%;display:none"><label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer"><input type="checkbox" id="akun-tunai" style="width:22px;height:22px;padding:0;margin:0;flex-shrink:0;accent-color:#2B2B2B;cursor:pointer"> Akun uang tunai <span style="color:var(--ink3);font-weight:400">(dipakai untuk Penarikan Tunai)</span></label></div>
     </div>
     <div class="modal-actions">
       <button class="btn btn-primary btn-sm" onclick="kasSimpanAkun()"><i class="ti ti-device-floppy"></i> Simpan</button>
