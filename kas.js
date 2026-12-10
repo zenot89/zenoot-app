@@ -2942,7 +2942,7 @@ function _kasFilterAkunIsi() {
     (id !== null && String(id) === String(_kasFilterAkunId) ? '<i class="ti ti-check"></i>' : '') + '</div>';
   const kananHtml = x => '<div style="text-align:right;flex-shrink:0"><div style="font-size:14px;font-weight:700;color:' + (x.keluar ? 'var(--danger)' : 'var(--ok)') + '">' + fmtRpFull(x.nom) + '</div>' +
     (pemasukan > 0 ? '<div style="font-size:12px;color:var(--ink3);font-weight:400">' + (x.nom / pemasukan * 100).toFixed(1).replace('.', ',') + '%</div>' : '') + '</div>';
-  return item(null, '<span style="width:36px;height:36px;border-radius:50%;background:var(--cream2);display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-list"></i></span>', 'Semua akun', jml + ' transaksi', tombol) +
+  return '<div style="position:sticky;top:0;z-index:1;background:var(--cream);border-bottom:1px solid var(--ovl-0_06)">' + item(null, '<span style="width:36px;height:36px;border-radius:50%;background:var(--cream2);display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-list"></i></span>', 'Semua akun', jml + ' transaksi', tombol) + '</div>' +
     list.map(x => item(x.id, _kasAkunIkonHtml(x.akun), x.akun.nama, x.n + ' transaksi', kananHtml(x))).join('');
 }
 function kasFilterAkunMode(ev) {
@@ -2961,10 +2961,10 @@ function kasFilterAkunOpen() {
     ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
     document.body.appendChild(ov);
   }
-  ov.innerHTML = '<div id="kas-filter-akun-sheet" style="background:var(--cream);width:100%;max-width:520px;max-height:75vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease">' +
+  ov.innerHTML = '<div id="kas-filter-akun-sheet" style="background:var(--cream);width:100%;max-width:520px;height:75vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease">' +
     '<div style="padding:8px 0 0"><div style="width:40px;height:4px;border-radius:2px;background:var(--ink4);margin:0 auto 10px"></div>' +
     '<div style="text-align:center;font-weight:700;font-size:15px;padding-bottom:10px;border-bottom:1px solid var(--ovl-0_06)">Filter Akun</div></div>' +
-    '<div id="kas-filter-akun-list" style="overflow-y:auto;padding:4px 16px calc(16px + env(safe-area-inset-bottom))">' + _kasFilterAkunIsi() + '</div></div>';
+    '<div id="kas-filter-akun-list" style="flex:1;min-height:0;overflow-y:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom))">' + _kasFilterAkunIsi() + '</div></div>';
   ov.style.display = 'flex';
   requestAnimationFrame(() => { const sh = document.getElementById('kas-filter-akun-sheet'); if (sh) sh.style.transform = 'translateY(0)'; });
 }
