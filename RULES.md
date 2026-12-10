@@ -220,3 +220,4 @@ Ada 3 repo GitHub terpisah, jangan sampai file ketuker:
 - Chip akun di tabel jurnal (HP dan laptop) tanpa kotak, font 16px; satu aturan di kas.js untuk app utama dan Pribadi.
 - Kas & Jurnal app utama di HP (<=900px): buku selalu Usaha, dropdown Buku disembunyikan; toolbar 1 baris (Refresh + Bulan kiri, tab Jurnal Harian kanan); judul halaman "Kas & Jurnal Usaha" (app.js). Laptop tetap punya dropdown Buku.
 - Filter Akun (nominal + persen dari pemasukan) kini ada di app utama dan Pribadi: tombol "Akun" di kiri "+ Transaksi" (teks tombol "Transaksi", bukan "Tambah Transaksi").
+- Sheet Filter Akun (semua versi): tombol mode di baris "Semua akun" (menggantikan centang) bergilir Semua → Income → Cost → Semua; daftar selalu urut nominal terbesar ke terkecil; income = hanya akun yang punya uang masuk, cost = hanya akun yang punya uang keluar. Mode kembali ke Semua tiap sheet dibuka.
