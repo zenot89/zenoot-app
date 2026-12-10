@@ -3113,6 +3113,7 @@ function kasUpdateSummary(filteredData, allData, periode) {
     // Hanya hitung akun KAS & BANK — bukan semua aset
     const isKasD = aD && akunIsKas(aD);
     const isKasK = aK && akunIsKas(aK);
+    if (isKasD && isKasK) return;   // pindah antar akun kas (bank ↔ cash/tunai): bukan uang masuk/keluar, jangan dihitung di Kas Masuk/Keluar
     if (isKasD) masuk  += (r.nominal || r.debit  || 0);
     if (isKasK) keluar += (r.nominal || r.kredit || 0);
   });
