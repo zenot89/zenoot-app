@@ -191,7 +191,7 @@ document.getElementById('page-kas').innerHTML = `
         <div class="kas-title-btns" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
           <div style="display:flex;align-items:center;gap:6px">
             ${window.ZENOT_PRIBADI ? '' : '<button class="btn btn-sm" onclick="gotoPage(\'anggaran\',null)" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-chart-pie"></i> Anggaran</button>'}
-            ${window.ZENOT_PRIBADI ? '<button class="btn btn-sm" id="kas-filter-akun-btn" onclick="kasFilterAkunOpen()" title="Filter akun" style="position:relative;display:inline-flex;align-items:center;font-size:15px"><i class="ti ti-filter"></i></button>' : ''}
+            ${window.ZENOT_PRIBADI ? '<button class="btn btn-sm" id="kas-filter-akun-btn" onclick="kasFilterAkunOpen()" title="Filter akun" style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;font-size:22px"><i class="ti ti-filter"></i></button>' : ''}
           </div>
           <button class="btn btn-sm btn-primary" onclick="kasShowForm()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-plus"></i> ${window.ZENOT_PRIBADI ? 'Transaksi' : 'Tambah Transaksi'}</button>
         </div>
@@ -2911,13 +2911,17 @@ function kasFilterAkunOpen() {
   rows.forEach(r => {
     const t = _kasAkunTampil(r);
     if (!t.akun) return;
-    const x = per[t.akunId] || (per[t.akunId] = { akun: t.akun, n: 0 });
+    const x = per[t.akunId] || (per[t.akunId] = { akun: t.akun, n: 0, masuk: 0, keluar: 0 });
     x.n++;
+    if (t.isMasuk) x.masuk += Number(r.debit || 0); else x.keluar += Number(r.kredit || 0);
   });
-  const list = Object.keys(per).map(k => ({ id: k, akun: per[k].akun, n: per[k].n })).sort((a, b) => b.n - a.n || String(a.akun.nama).localeCompare(String(b.akun.nama)));
-  const item = (id, ikon, nama, sub) => '<div onclick="kasFilterAkunPilih(' + (id === null ? 'null' : "'" + id + "'") + ')" style="display:flex;align-items:center;gap:12px;padding:10px 4px;cursor:pointer' + (String(id) === String(_kasFilterAkunId) ? ';font-weight:700' : '') + '">' + ikon +
-    '<div style="flex:1;min-width:0"><div style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + nama + '</div><div style="font-size:12px;color:var(--ink3);font-weight:400">' + sub + '</div></div>' +
+  const pemasukan = _kasPemasukanPeriode(rows);
+  const list = Object.keys(per).map(k => ({ id: k, akun: per[k].akun, n: per[k].n, nom: per[k].keluar || per[k].masuk, keluar: !!per[k].keluar })).sort((a, b) => b.n - a.n || String(a.akun.nama).localeCompare(String(b.akun.nama)));
+  const item = (id, ikon, nama, sub, kanan) => '<div onclick="kasFilterAkunPilih(' + (id === null ? 'null' : "'" + id + "'") + ')" style="display:flex;align-items:center;gap:12px;padding:10px 4px;cursor:pointer' + (String(id) === String(_kasFilterAkunId) ? ';font-weight:700' : '') + '">' + ikon +
+    '<div style="flex:1;min-width:0"><div style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + nama + '</div><div style="font-size:12px;color:var(--ink3);font-weight:400">' + sub + '</div></div>' + (kanan || '') +
     (String(id) === String(_kasFilterAkunId) ? '<i class="ti ti-check"></i>' : '') + '</div>';
+  const kananHtml = x => '<div style="text-align:right;flex-shrink:0"><div style="font-size:14px;font-weight:700;color:' + (x.keluar ? 'var(--danger)' : 'var(--ok)') + '">' + fmtRpFull(x.nom) + '</div>' +
+    (pemasukan > 0 ? '<div style="font-size:12px;color:var(--ink3);font-weight:400">' + (x.nom / pemasukan * 100).toFixed(1).replace('.', ',') + '%</div>' : '') + '</div>';
   let ov = document.getElementById('kas-filter-akun-ov');
   if (!ov) {
     ov = document.createElement('div');
@@ -2931,7 +2935,7 @@ function kasFilterAkunOpen() {
     '<div style="text-align:center;font-weight:700;font-size:15px;padding-bottom:10px;border-bottom:1px solid var(--ovl-0_06)">Filter Akun</div></div>' +
     '<div style="overflow-y:auto;padding:4px 16px calc(16px + env(safe-area-inset-bottom))">' +
     item(null, '<span style="width:36px;height:36px;border-radius:50%;background:var(--cream2);display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-list"></i></span>', 'Semua akun', rows.length + ' transaksi') +
-    list.map(x => item(x.id, _kasAkunIkonHtml(x.akun), x.akun.nama, x.n + ' transaksi')).join('') + '</div></div>';
+    list.map(x => item(x.id, _kasAkunIkonHtml(x.akun), x.akun.nama, x.n + ' transaksi', kananHtml(x))).join('') + '</div></div>';
   ov.style.display = 'flex';
   requestAnimationFrame(() => { const sh = document.getElementById('kas-filter-akun-sheet'); if (sh) sh.style.transform = 'translateY(0)'; });
 }
@@ -2945,6 +2949,13 @@ function kasFilterAkunPilih(id) {
   kasApplyFilter();
 }
 
+// Pemasukan (omset) periode = total debit akun kas pada tampilan arus kas; dasar persen di kartu total dan picker filter
+function _kasPemasukanPeriode(periodRows) {
+  let p = 0;
+  _kasKasView(periodRows).forEach(r => { const a = _kasAkunMap[r.akun_debit_id]; if (a && akunIsKas(a)) p += Number(r.nominal || r.debit || 0); });
+  return p;
+}
+
 // Kartu total di bawah tombol (hanya saat filter akun aktif): ikon + nama akun, jumlah transaksi, total, bar persen terhadap pemasukan periode (angka sama dengan kartu Kas Masuk); ✕ = kembali ke semua akun
 function _kasFilterSumRender(rows, periodRows, periode) {
   const el = document.getElementById('kas-filter-sum');
@@ -2953,8 +2964,7 @@ function _kasFilterSumRender(rows, periodRows, periode) {
   if (!akun) { el.style.display = 'none'; el.innerHTML = ''; return; }
   let masuk = 0, keluar = 0;
   rows.forEach(r => { if (_kasAkunTampil(r).isMasuk) masuk += Number(r.debit || 0); else keluar += Number(r.kredit || 0); });
-  let pemasukan = 0;
-  _kasKasView(periodRows).forEach(r => { const a = _kasAkunMap[r.akun_debit_id]; if (a && akunIsKas(a)) pemasukan += Number(r.nominal || r.debit || 0); });
+  const pemasukan = _kasPemasukanPeriode(periodRows);
   const utama = keluar || masuk, warna = keluar ? 'var(--danger)' : 'var(--ok)';
   const pct = pemasukan > 0 ? utama / pemasukan * 100 : null;
   el.style.cssText = 'display:block;margin:8px 0 2px;padding:12px;border-radius:12px;background:var(--cream2)';
