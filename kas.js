@@ -2961,7 +2961,7 @@ function kasFilterAkunOpen() {
     ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
     document.body.appendChild(ov);
   }
-  ov.innerHTML = '<div id="kas-filter-akun-sheet" style="background:var(--cream);width:100%;max-width:520px;height:75vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease">' +
+  ov.innerHTML = '<div id="kas-filter-akun-sheet" style="background:var(--cream);width:100%;max-width:520px;height:67vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease">' +
     '<div style="padding:8px 0 0"><div style="width:40px;height:4px;border-radius:2px;background:var(--ink4);margin:0 auto 10px"></div>' +
     '<div style="text-align:center;font-weight:700;font-size:15px;padding-bottom:10px;border-bottom:1px solid var(--ovl-0_06)">Filter Akun</div></div>' +
     '<div id="kas-filter-akun-list" style="flex:1;min-height:0;overflow-y:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom))">' + _kasFilterAkunIsi() + '</div></div>';
