@@ -2935,14 +2935,21 @@ function _kasFilterAkunIsi() {
     return { id: k, akun: x.akun, n: x.nm + x.nk, nom: x.keluar || x.masuk, keluar: !!x.keluar };
   }).filter(Boolean).sort((a, b) => b.nom - a.nom || String(a.akun.nama).localeCompare(String(b.akun.nama)));
   const jml = list.reduce((t, x) => t + x.n, 0);
+  const totMasuk = Object.keys(per).reduce((t, i) => t + per[i].masuk, 0), totKeluar = Object.keys(per).reduce((t, i) => t + per[i].keluar, 0);
   const m = _KAS_FILTER_MODE[mode];
   const tombol = '<button onclick="kasFilterAkunMode(event)" title="Ganti tampilan: Semua → Income → Cost" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:96px;height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--ink4);background:var(--cream2);color:' + m.warna + ';font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex-shrink:0"><i class="ti ' + m.ikon + '" style="font-size:18px"></i>' + m.label + '</button>';
-  const item = (id, ikon, nama, sub, kanan) => '<div onclick="kasFilterAkunPilih(' + (id === null ? 'null' : "'" + id + "'") + ')" style="display:flex;align-items:center;gap:12px;padding:10px 4px;cursor:pointer' + (String(id) === String(_kasFilterAkunId) ? ';font-weight:700' : '') + '">' + ikon +
+  const item = (id, ikon, nama, sub, kanan) => '<div onclick="kasFilterAkunPilih(\'' + id + '\')" style="display:flex;align-items:center;gap:12px;padding:10px 4px;cursor:pointer' + (String(id) === String(_kasFilterAkunId) ? ';font-weight:700' : '') + '">' + ikon +
     '<div style="flex:1;min-width:0"><div style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + nama + '</div><div style="font-size:12px;color:var(--ink3);font-weight:400">' + sub + '</div></div>' + (kanan || '') +
-    (id !== null && String(id) === String(_kasFilterAkunId) ? '<i class="ti ti-check"></i>' : '') + '</div>';
+    (String(id) === String(_kasFilterAkunId) ? '<i class="ti ti-check"></i>' : '') + '</div>';
   const kananHtml = x => '<div style="text-align:right;flex-shrink:0"><div style="font-size:14px;font-weight:700;color:' + (x.keluar ? 'var(--danger)' : 'var(--ok)') + '">' + fmtRpFull(x.nom) + '</div>' +
     (pemasukan > 0 ? '<div style="font-size:12px;color:var(--ink3);font-weight:400">' + (x.nom / pemasukan * 100).toFixed(1).replace('.', ',') + '%</div>' : '') + '</div>';
-  return '<div style="position:sticky;top:0;z-index:1;background:var(--cream);border-bottom:1px solid var(--ovl-0_06)">' + item(null, '<span style="width:36px;height:36px;border-radius:50%;background:var(--cream2);display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-list"></i></span>', 'Semua akun', jml + ' transaksi', tombol) + '</div>' +
+  const lbl = t => '<div style="font-size:12px;color:var(--ink3);font-weight:600;letter-spacing:.3px;text-transform:uppercase">' + t + '</div>';
+  const val = (v, w) => '<div style="font-size:20px;font-weight:800;color:' + w + ';line-height:1.25">' + fmtRpFull(v) + '</div>';
+  const pct = v => pemasukan > 0 ? ' · ' + (v / pemasukan * 100).toFixed(1).replace('.', ',') + '% dari pemasukan' : '';
+  const ringkas = mode === 'income' ? lbl('Total Income') + val(totMasuk, 'var(--ok)') + '<div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi</div>'
+    : mode === 'cost' ? lbl('Total Cost') + val(totKeluar, 'var(--danger)') + '<div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi' + pct(totKeluar) + '</div>'
+    : lbl('Total Semua') + '<div style="display:flex;gap:14px;flex-wrap:wrap"><div style="font-size:16px;font-weight:800;color:var(--ok)">+' + fmtRpFull(totMasuk) + '</div><div style="font-size:16px;font-weight:800;color:var(--danger)">-' + fmtRpFull(totKeluar) + '</div></div><div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi</div>';
+  return '<div style="position:sticky;top:0;z-index:1;background:var(--cream);border-bottom:1px solid var(--ovl-0_06);display:flex;align-items:center;gap:12px;padding:12px 4px"><div style="flex:1;min-width:0">' + ringkas + '</div>' + tombol + '</div>' +
     list.map(x => item(x.id, _kasAkunIkonHtml(x.akun), x.akun.nama, x.n + ' transaksi', kananHtml(x))).join('');
 }
 function kasFilterAkunMode(ev) {
