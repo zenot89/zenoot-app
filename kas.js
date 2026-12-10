@@ -104,6 +104,8 @@ document.getElementById('page-kas').innerHTML = `
   .kas-cf-donut-row:last-child { border-bottom:none; }
   .kas-cf-dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex-shrink:0; }
   .akun-badge { display:inline-block; padding:2px 7px; border-radius:2px; font-size:11px; font-weight:700; border:1.5px solid currentColor; }
+  /* chip akun di tabel Jurnal (HP & laptop): tanpa kotak, font 16px */
+  #kas-jurnal-tbody .akun-badge { border:none; background:none; padding:0 !important; gap:8px !important; font-size:16px; }
   .akun-aset      { color:#2a6e3a; }
   .akun-kewajiban { color:#b03020; }
   .akun-modal     { color:#1a4a8a; }
@@ -133,7 +135,6 @@ document.getElementById('page-kas').innerHTML = `
     #kas-jurnal-tbl-wrap .kas-col-debit,
     #kas-jurnal-tbl-wrap .kas-col-kredit { display:none !important; }
     #kas-jurnal-tbl-wrap .kas-col-portrait { display:table-cell !important; }
-    #kas-jurnal-tbody .akun-badge { border:none !important; background:none !important; padding:0 !important; gap:8px !important; font-size:16px !important; }   /* chip akun di HP: tanpa kotak, font 16px (sama dengan zenOt Pribadi) */
     #kas-jurnal-tbl-wrap table { min-width:unset; width:100%; }
   }
   /* Default: kolom portrait tersembunyi di laptop/landscape */
