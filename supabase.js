@@ -964,6 +964,8 @@ var _AKUN_LEGACY_SUB = { kas: 'KAS & BANK', persediaan: 'PERSEDIAAN', operasiona
 // flag: 'kas' | 'persediaan' | 'operasional' | 'produksi' | 'hpp' | 'harian'
 function akunFlag(a, flag) {
   if (!a) return false;
+  // zenOt Pribadi saja: semua akun aset buku pribadi (cash, bank, e-wallet) adalah uang pribadi → selalu dihitung sebagai Kas & Bank, tanpa harus ditandai per jenis
+  if (flag === 'kas' && window.ZENOT_PRIBADI && a.entitas === 'pribadi' && String(a.kelompok || '').trim().toLowerCase() === 'aset') return true;
   var j = (a.jenis_id != null) ? _AKUN_JENIS.byId[a.jenis_id] : null;
   if (j) return !!j['is_' + flag];
   return String(a.sub_kelompok || '').trim().toUpperCase() === _AKUN_LEGACY_SUB[flag];

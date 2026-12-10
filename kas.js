@@ -3171,7 +3171,7 @@ async function kasEditJurnal(id) {
 
 // Hapus dari dalam modal edit — konfirmasi "YAKIN HAPUS TRANSAKSI INI?"
 async function kasHapusDariModal() {
-  var id  = parseInt(document.getElementById('kas-edit-id').value);
+  var id  = document.getElementById('kas-edit-id').value;   // id jurnal = UUID (string), jangan di-parseInt
   if (!id) return;
   confirmDelete('YAKIN HAPUS TRANSAKSI INI?', async () => {
     try {
@@ -3325,7 +3325,7 @@ function kasRenderLaporan() {
 async function _kasExecLaporan() {
   try {
     const [jurnal, akun] = await Promise.all([
-      dbGet('jurnal', '&order=tanggal.asc,created_at.asc'),
+      dbGet('jurnal', '&order=tanggal.desc,created_at.desc'),   // urutan sama dengan tab Jurnal (terbaru di atas): data ini dipakai bersama tabel Jurnal
       dbGetAkun('&order=kode.asc'),
       kasLogoMuat(),   // Arus Kas memakai chip akun berlogo
     ]);
