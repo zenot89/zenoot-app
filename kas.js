@@ -80,9 +80,11 @@ document.getElementById('page-kas').innerHTML = `
   #kas-buku-trigger { order:3; margin-left:auto; }
   #kas-tab-trigger { order:4; }
   @media (max-width: 900px) {
-    .kas-toolbar { flex-direction:column; align-items:stretch; }
-    .kas-tb-row { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; }
-    .kas-toolbar .kas-btn-refresh-icon, #kas-bulan-wrap, #kas-buku-trigger, #kas-tab-trigger { order:0; margin-left:0; }
+    .kas-toolbar { flex-direction:row; align-items:center; justify-content:space-between; }
+    .kas-tb-row { display:contents; }
+    #kas-buku-trigger { display:none; }   /* HP: buku selalu Usaha (lihat _kasBuku), jadi pilihan buku disembunyikan: Refresh + Bulan di kiri, tab Jurnal Harian di kanan */
+    .kas-toolbar .kas-btn-refresh-icon, #kas-bulan-wrap, #kas-tab-trigger { order:0; margin-left:0; }
+    #kas-bulan-wrap { margin-right:auto; }
   }
   .kas-panel { display:none; }
   .kas-panel.active { display:block; }
@@ -191,14 +193,14 @@ document.getElementById('page-kas').innerHTML = `
       <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0;padding-left:0;padding-right:0;width:100%">
         <span><i class="ti ti-list"></i> ${window.ZENOT_PRIBADI ? 'Jurnal Pribadi' : 'Cash Jurnal'}</span>
         <div class="kas-title-btns" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-          <div style="display:flex;align-items:center;gap:6px${window.ZENOT_PRIBADI ? ';margin-left:auto' : ''}">
-            ${window.ZENOT_PRIBADI ? '' : '<button class="btn btn-sm" onclick="gotoPage(\'anggaran\',null)" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-chart-pie"></i> Anggaran</button>'}
-            ${window.ZENOT_PRIBADI ? '<button class="btn btn-sm" id="kas-filter-akun-btn" onclick="kasFilterAkunOpen()" title="Filter akun" style="position:relative;display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-filter"></i> Akun</button>' : ''}
+          ${window.ZENOT_PRIBADI ? '' : '<button class="btn btn-sm" onclick="gotoPage(\'anggaran\',null)" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-chart-pie"></i> Anggaran</button>'}
+          <div style="display:flex;align-items:center;gap:6px;margin-left:auto">
+            <button class="btn btn-sm" id="kas-filter-akun-btn" onclick="kasFilterAkunOpen()" title="Filter akun" style="position:relative;display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-filter"></i> Akun</button>
+            <button class="btn btn-sm btn-primary" onclick="kasShowForm()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-plus"></i> Transaksi</button>
           </div>
-          <button class="btn btn-sm btn-primary" onclick="kasShowForm()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap"><i class="ti ti-plus"></i> ${window.ZENOT_PRIBADI ? 'Transaksi' : 'Tambah Transaksi'}</button>
         </div>
       </div>
-      ${window.ZENOT_PRIBADI ? '<div id="kas-filter-sum" style="display:none"></div>' : ''}
+      <div id="kas-filter-sum" style="display:none"></div>
     </div>
     <div id="kas-jurnal-tbl-wrap">
       <table class="tbl">
@@ -1229,6 +1231,7 @@ function _kasRelockAkun() {
 let _kasBuku = 'usaha';
 try { _kasBuku = localStorage.getItem('kas_buku') || 'usaha'; } catch(e) {}
 if (['usaha','pribadi','semua'].indexOf(_kasBuku) === -1) _kasBuku = 'usaha';
+if (window.innerWidth <= 900) _kasBuku = 'usaha';   // HP (app utama): buku selalu Usaha, pilihan buku disembunyikan; keuangan pribadi ada di app zenOt Pribadi
 if (window.ZENOT_PRIBADI) _kasBuku = 'pribadi';   // zenOt Pribadi (7 Des 2026): selalu Buku Pribadi, tidak membaca/menulis pilihan buku yang dipakai ikon zenOt biasa
 let _kasJurnalRaw = [];   // semua baris jurnal (kedua buku) — dipakai saldo akun di pemilih supaya saldo akun pribadi tidak tampil 0
 function _kasBukuOk(entitas) { return _kasBuku === 'semua' || (entitas || 'usaha') === _kasBuku; }

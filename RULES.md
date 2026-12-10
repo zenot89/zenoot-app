@@ -218,3 +218,5 @@ Ada 3 repo GitHub terpisah, jangan sampai file ketuker:
 - Cash Jurnal Pribadi: judul kartu "Jurnal Pribadi" tampil di kiri (tombol Akun + Transaksi di kanan); kotak centang "Akun uang tunai" di Edit Akun diberi ukuran 22px + accent-color agar jelas.
 - Cash Pribadi (HP): judul "Jurnal Pribadi" sejajar 1 baris dengan tombol Akun + Transaksi (override CSS di pribadi.html; app utama tetap judul di atas, tombol di baris bawah).
 - Chip akun di tabel jurnal (HP dan laptop) tanpa kotak, font 16px; satu aturan di kas.js untuk app utama dan Pribadi.
+- Kas & Jurnal app utama di HP (<=900px): buku selalu Usaha, dropdown Buku disembunyikan; toolbar 1 baris (Refresh + Bulan kiri, tab Jurnal Harian kanan); judul halaman "Kas & Jurnal Usaha" (app.js). Laptop tetap punya dropdown Buku.
+- Filter Akun (nominal + persen dari pemasukan) kini ada di app utama dan Pribadi: tombol "Akun" di kiri "+ Transaksi" (teks tombol "Transaksi", bukan "Tambah Transaksi").

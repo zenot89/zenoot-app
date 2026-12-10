@@ -201,7 +201,7 @@ var pageMap = {
     hint:'<b>Tiga tahap SKU</b>: <b>Aktif</b> → <b>Discontinue</b> → <b>Arsip</b>.<br><br><b>Discontinue</b> = tidak akan diproduksi / di-restock lagi. Sisa stok tetap dijual dan SKU tetap bisa dipilih &amp; terbaca di Jurnal Penjualan. Di Stok Produk SKU ini pindah ke chip <b>Discontinue</b>, tidak ikut saran Re-Stock, dan otomatis muncul di Clearance Monitor.<br><br><b>Arsip</b> = stok sudah 0, disembunyikan dari semua pilihan; riwayat tetap utuh. Perkiraan habis = sisa ÷ kecepatan jual 30 hari.' },
   'restock':            { title:'Re-Stock',            sub:'daftar reorder per boss'        },
   'stok-masuk':         { title:'Jurnal Stock Masuk',  sub:'histori PO diterima & produksi sendiri' },
-  'kas':                { title:'Kas & Jurnal',        sub:'pencatatan arus kas harian'     },
+  'kas':                { title:window.innerWidth <= 900 ? 'Kas & Jurnal Usaha' : 'Kas & Jurnal', sub:'pencatatan arus kas harian'     },
   'keuangan-pribadi':   { title:'Keuangan Pribadi',    sub:'uang pribadi, terpisah dari usaha',
     hint:'<b>Buku Pribadi</b> — uang pribadi kamu, terpisah dari usaha. Uang yang diambil dari usaha tercatat sebagai <b>Prive</b> di buku usaha dan sebagai pemasukan (Ekuitas Pribadi) di sini. Catat transaksi pribadi lewat <b>Kas &amp; Jurnal</b> (buku Pribadi).<br><br><b>Saldo Kas Pribadi</b> = uang pribadi yang benar-benar kamu pegang. Supaya akurat: <b>Ambil Prive</b> ke Kas Pribadi, lalu bayar pengeluaran pribadi dari Kas Pribadi. Uang yang sudah ada sebelumnya dicatat sekali sebagai <b>Uang Masuk</b> buku Pribadi, Kredit <b>Saldo Awal Pribadi</b>.' },
   'gadag':              { title:'Gadag',                sub:'Bismillah . Ab damel hela !' },
