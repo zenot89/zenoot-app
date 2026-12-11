@@ -524,14 +524,15 @@ function _kasInjectSheets() {
       <div class="kas-tipe-icon"><i class="ti ti-arrow-down-left"></i></div>
       <div class="kas-tipe-label">Uang Masuk</div>
     </button>
-    <button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('prive')">
+    ${window.ZENOT_PRIBADI ? '' : `<button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('prive')">
       <div class="kas-tipe-icon"><i class="ti ti-user-dollar"></i></div>
       <div class="kas-tipe-label">Ambil Prive</div>
-    </button>
-    <button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('modal')">
+    </button>`}
+    <div class="kas-tipe-saldo" id="kas-tipe-saldo"></div>
+    ${window.ZENOT_PRIBADI ? `<button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('modal')">
       <div class="kas-tipe-icon"><i class="ti ti-building-store"></i></div>
       <div class="kas-tipe-label">Setor Modal</div>
-    </button>
+    </button>` : ''}
     <button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('jurnal')">
       <div class="kas-tipe-icon"><i class="ti ti-pencil"></i></div>
       <div class="kas-tipe-label">Jurnal Umum</div>
@@ -2207,6 +2208,7 @@ function kasShowForm() {
   window.kasBrimoShowStep = function(step) {
     _kasInjectSheets();
     _brimoStep = step;
+    if (step === 'tipe') _kasTipeSaldoRender();
     var overlay = document.getElementById('kas-brimo-overlay');
     ['tipe','nominal','detail'].forEach(function(s) {
       var el = document.getElementById('kas-sheet-' + s);
@@ -3761,6 +3763,19 @@ function _kasPositionPickerList(list, picker, listH) {
 }
 
 // Hitung saldo akun dari _kasJurnalAll (in-memory, no extra query)
+// Daftar akun Kas & Bank (bank + cash) beserta saldonya di sheet Jenis Transaksi — hanya buku yang sedang dipakai (Usaha di app utama, Pribadi di zenOt Pribadi)
+function _kasTipeSaldoRender() {
+  var el = document.getElementById('kas-tipe-saldo');
+  if (!el) return;
+  var buku = window.ZENOT_PRIBADI ? 'pribadi' : 'usaha', saldo = _kasGetSaldoMap();
+  var akun = Object.values(_kasAkunMap || {}).filter(function(a) { return !a.virtual && !a.peran && akunAktif(a) && akunIsKas(a) && (a.entitas || 'usaha') === buku; })
+    .sort(function(a, b) { return String(a.kode).localeCompare(String(b.kode), undefined, { numeric: true }); });
+  el.innerHTML = akun.map(function(a) {
+    var s = saldo[a.id] || { d: 0, k: 0 }, n = s.d - s.k;
+    return '<div class="kas-tipe-saldo-row"><span>' + _kasAkEsc(a.nama) + '</span><b style="color:' + (n < 0 ? 'var(--danger)' : 'var(--ok)') + '">' + (n < 0 ? '-' : '') + fmtRpFull(Math.abs(n)) + '</b></div>';
+  }).join('') || '<div class="kas-tipe-saldo-row" style="color:var(--ink3)">Belum ada akun Kas &amp; Bank</div>';
+}
+
 function _kasGetSaldoMap() {
   var map = {};
   (_kasJurnalRaw.length ? _kasJurnalRaw : (_kasJurnalAll || [])).forEach(function(r) {

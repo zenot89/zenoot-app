@@ -37,7 +37,7 @@
     '.nav-item[onclick*="\'cost-produksi\'"],.nav-item[onclick*="\'hutang-supplier\'"],' +
     '.nav-item[onclick*="\'keuangan\'"],.nav-item[onclick*="\'penutupan-periode\'"],.nav-item[onclick*="\'shopee-auth\'"]{display:none!important}' +
     '#kas-buku-trigger,#kas-buku-dropdown,#kas-jrn-buku-field{display:none!important}' +
-    '.kas-tipe-cell[onclick*="\'prive\'"],.kas-tipe-cell[onclick*="\'modal\'"],#page-keuangan-pribadi .kp-bar .kp-row:last-child{display:none!important}' +   /* Ambil Prive / Setor Modal hanya dicatat dari app utama (Buku Usaha); Keuangan Pribadi hanya baca, mencatat lewat Cash Pribadi */
+    '#page-keuangan-pribadi .kp-bar .kp-row:last-child{display:none!important}' +   /* Keuangan Pribadi hanya baca, mencatat lewat Cash Pribadi */
     '.akt-seg:has(#akt-buku-usaha){display:none!important}' +
     '@media (max-width:900px){#kas-sticky-header .card-title{flex-wrap:nowrap!important;align-items:center}#kas-sticky-header .card-title>span:first-child{width:auto!important;white-space:nowrap}#kas-sticky-header .kas-title-btns{width:auto!important;margin-left:auto}}' +
     '@media (max-width:600px) and (orientation:portrait){' +
@@ -271,7 +271,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261210-8f1af5f41b5b';
+  window.APP_BUILD = '20261203-408c8a57d8e8';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible
