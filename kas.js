@@ -3774,7 +3774,7 @@ function kasTipeSaldoBuka() {
   var rf = function(n) { return (n < 0 ? '-' : '') + fmtRpFull(Math.abs(n)); };
   var baris = akun.map(function(a) {
     var s = saldo[a.id] || { d: 0, k: 0 }, n = s.d - s.k; total += n;
-    return '<div style="display:flex;align-items:center;gap:12px;padding:10px 4px">' + _kasAkunIkonHtml(a) +
+    return '<div onclick="kasTipeSaldoDetail(\'' + a.id + '\')" style="display:flex;align-items:center;gap:12px;padding:10px 4px;cursor:pointer">' + _kasAkunIkonHtml(a) +
       '<div style="flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + _kasAkEsc(a.nama) + '</div>' +
       '<div style="font-size:15px;font-weight:700;flex-shrink:0;color:' + (n < 0 ? 'var(--danger)' : n > 0 ? 'var(--ok)' : 'var(--ink3)') + '">' + rf(n) + '</div></div>';
   }).join('') || '<div style="padding:24px 4px;text-align:center;color:var(--ink3)">Belum ada akun Kas &amp; Bank</div>';
@@ -3794,6 +3794,29 @@ function kasTipeSaldoBuka() {
     '<div style="flex:1;min-height:0;overflow-y:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom))">' + baris + '</div></div>';
   ov.style.display = 'flex';
   requestAnimationFrame(function() { var sh = document.getElementById('kas-saldo-akun-sheet'); if (sh) sh.style.transform = 'translateY(0)'; });
+}
+// Telusur saldo satu akun: semua baris jurnal yang menyentuh akun itu (debit = masuk, kredit = keluar) dengan saldo berjalan, terbaru di atas; ketuk panah kembali ke daftar
+function kasTipeSaldoDetail(id) {
+  var a = _kasAkunMap[id], sh = document.getElementById('kas-saldo-akun-sheet');
+  if (!a || !sh) return;
+  var rows = (_kasJurnalRaw.length ? _kasJurnalRaw : (_kasJurnalAll || [])).filter(function(r) { return String(r.akun_debit_id) === String(id) || String(r.akun_kredit_id) === String(id); })
+    .slice().sort(function(x, y) { return String(x.tanggal || '').localeCompare(String(y.tanggal || '')) || String(x.created_at || x.id).localeCompare(String(y.created_at || y.id)); });
+  var run = 0, rf = function(n) { return (n < 0 ? '-' : '') + fmtRpFull(Math.abs(n)); };
+  var items = rows.map(function(r) {
+    var masuk = String(r.akun_debit_id) === String(id), n = Number(r.nominal || r.debit || r.kredit || 0);
+    run += masuk ? n : -n;
+    var lawan = _kasAkunMap[masuk ? r.akun_kredit_id : r.akun_debit_id];
+    var tg = String(r.tanggal || '').split('-'), tgl = tg.length === 3 ? tg[2] + '/' + tg[1] + '/' + tg[0].slice(2) : '—';
+    return { html: '<div style="padding:9px 4px;border-bottom:1px solid var(--ovl-0_06)"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + _kasAkEsc(lawan ? lawan.nama : '—') + (r.keterangan ? ' <span style="color:var(--ink3)">· ' + _kasAkEsc(r.keterangan) + '</span>' : '') + '</div>' +
+      '<div style="flex-shrink:0;font-size:14px;font-weight:700;color:' + (masuk ? 'var(--ok)' : 'var(--danger)') + '">' + (masuk ? '+' : '-') + fmtRpFull(n) + '</div></div>' +
+      '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink3)"><span>' + tgl + '</span><span>saldo ' + rf(run) + '</span></div></div>' };
+  }).reverse().map(function(x) { return x.html; }).join('') || '<div style="padding:24px 4px;text-align:center;color:var(--ink3)">Belum ada transaksi di akun ini</div>';
+  sh.innerHTML = '<div style="padding:8px 0 0"><div style="width:40px;height:4px;border-radius:2px;background:var(--ink4);margin:0 auto 10px"></div>' +
+    '<div style="position:relative;text-align:center;font-weight:700;font-size:15px;padding-bottom:10px;border-bottom:1px solid var(--ovl-0_06)"><button onclick="kasTipeSaldoBuka()" title="Kembali" style="position:absolute;left:12px;top:-4px;width:36px;height:36px;border:none;background:none;font-size:20px;cursor:pointer;color:var(--ink)"><i class="ti ti-arrow-left"></i></button>' + _kasAkEsc(a.nama) + '</div></div>' +
+    '<div style="padding:12px 20px;border-bottom:1px solid var(--ovl-0_06)"><div style="font-size:12px;color:var(--ink3);font-weight:600;letter-spacing:.3px;text-transform:uppercase">Saldo sekarang · ' + rows.length + ' transaksi</div>' +
+    '<div style="font-size:22px;font-weight:800;color:' + (run < 0 ? 'var(--danger)' : 'var(--ok)') + '">' + rf(run) + '</div>' +
+    '<div style="font-size:12px;color:var(--ink3)">Dihitung dari 0: tidak ada saldo awal selain yang tercatat di jurnal</div></div>' +
+    '<div style="flex:1;min-height:0;overflow-y:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom))">' + items + '</div>';
 }
 function kasTipeSaldoTutup() {
   var ov = document.getElementById('kas-saldo-akun-ov');
