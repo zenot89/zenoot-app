@@ -570,6 +570,9 @@ function _kasInjectSheets() {
     <div id="kas-brimo-hint">Minimal Rp0</div>
   </div>
 
+  <!-- Ambil Prive: saldo akun Kas & Bank Usaha yang bisa ditarik -->
+  <div id="kas-brimo-sumber"></div>
+
   <!-- History chips -->
   <div id="kas-brimo-history"></div>
 
@@ -2223,6 +2226,7 @@ function kasShowForm() {
         if (el) el.classList.add('open');
         if (step === 'nominal') _brimoUpdateDisplay();
         if (step === 'nominal') _brimoLoadHistory();
+        if (step === 'nominal') _brimoLoadSumber();
       });
     });
   };
@@ -2414,6 +2418,23 @@ function kasShowForm() {
             + 'Rp' + v.toLocaleString('id-ID') + '</button>';
         }).join('')
       : '';
+  }
+
+  // Ambil Prive: tampilkan akun Kas & Bank Usaha bersaldo positif (sumber yang sah untuk Prive, aturan _kasAkunBolehTransfer) + total; tipe lain kosong
+  function _brimoLoadSumber() {
+    var box = document.getElementById('kas-brimo-sumber');
+    if (!box) return;
+    if (_brimoTipe !== 'prive') { box.innerHTML = ''; return; }
+    var saldo = _kasGetSaldoMap(), total = 0;
+    var akun = Object.values(_kasAkunMap || {}).filter(function(a) { return !a.virtual && akunAktif(a) && _kasAkunBolehTransfer(a, 'prive', 'kredit'); })
+      .map(function(a) { var x = saldo[a.id] || { d: 0, k: 0 }; return { a: a, n: x.d - x.k }; })
+      .filter(function(o) { return o.n > 0; })
+      .sort(function(x, y) { return y.n - x.n; });
+    akun.forEach(function(o) { total += o.n; });
+    box.innerHTML = '<div class="kas-brimo-sumber-head"><span>Bisa ditarik dari Kas Usaha</span><b>' + fmtRpFull(total) + '</b></div>' +
+      '<div class="kas-brimo-sumber-list">' + (akun.map(function(o) {
+        return '<div class="kas-brimo-sumber-chip"><span>' + _kasAkEsc(o.a.nama) + '</span><b>' + fmtRpFull(o.n) + '</b></div>';
+      }).join('') || '<div class="kas-brimo-sumber-empty">Tidak ada akun Kas &amp; Bank Usaha yang bersaldo</div>') + '</div>';
   }
 
   window.kasBrimoChipTap = function(val) {
