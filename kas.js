@@ -528,7 +528,10 @@ function _kasInjectSheets() {
       <div class="kas-tipe-icon"><i class="ti ti-user-dollar"></i></div>
       <div class="kas-tipe-label">Ambil Prive</div>
     </button>`}
-    <div class="kas-tipe-saldo" id="kas-tipe-saldo"></div>
+    <button class="kas-tipe-cell" onclick="kasTipeSaldoBuka()">
+      <div class="kas-tipe-icon"><i class="ti ti-wallet"></i></div>
+      <div class="kas-tipe-label">Saldo Kas &amp; Bank</div>
+    </button>
     ${window.ZENOT_PRIBADI ? `<button class="kas-tipe-cell" onclick="kasBrimoSelectTipe('modal')">
       <div class="kas-tipe-icon"><i class="ti ti-building-store"></i></div>
       <div class="kas-tipe-label">Setor Modal</div>
@@ -2208,7 +2211,6 @@ function kasShowForm() {
   window.kasBrimoShowStep = function(step) {
     _kasInjectSheets();
     _brimoStep = step;
-    if (step === 'tipe') _kasTipeSaldoRender();
     var overlay = document.getElementById('kas-brimo-overlay');
     ['tipe','nominal','detail'].forEach(function(s) {
       var el = document.getElementById('kas-sheet-' + s);
@@ -3763,17 +3765,39 @@ function _kasPositionPickerList(list, picker, listH) {
 }
 
 // Hitung saldo akun dari _kasJurnalAll (in-memory, no extra query)
-// Daftar akun Kas & Bank (bank + cash) beserta saldonya di sheet Jenis Transaksi — hanya buku yang sedang dipakai (Usaha di app utama, Pribadi di zenOt Pribadi)
-function _kasTipeSaldoRender() {
-  var el = document.getElementById('kas-tipe-saldo');
-  if (!el) return;
+// Tombol "Saldo Kas & Bank" di sheet Jenis Transaksi: sheet berisi SEMUA akun Kas & Bank buku yang sedang dipakai (Usaha di app utama, Pribadi di zenOt Pribadi), yang bersaldo maupun yang nol, plus total
+function kasTipeSaldoBuka() {
   var buku = window.ZENOT_PRIBADI ? 'pribadi' : 'usaha', saldo = _kasGetSaldoMap();
   var akun = Object.values(_kasAkunMap || {}).filter(function(a) { return !a.virtual && !a.peran && akunAktif(a) && akunIsKas(a) && (a.entitas || 'usaha') === buku; })
     .sort(function(a, b) { return String(a.kode).localeCompare(String(b.kode), undefined, { numeric: true }); });
-  el.innerHTML = akun.map(function(a) {
-    var s = saldo[a.id] || { d: 0, k: 0 }, n = s.d - s.k;
-    return '<div class="kas-tipe-saldo-row"><span>' + _kasAkEsc(a.nama) + '</span><b style="color:' + (n < 0 ? 'var(--danger)' : 'var(--ok)') + '">' + (n < 0 ? '-' : '') + fmtRpFull(Math.abs(n)) + '</b></div>';
-  }).join('') || '<div class="kas-tipe-saldo-row" style="color:var(--ink3)">Belum ada akun Kas &amp; Bank</div>';
+  var total = 0;
+  var rf = function(n) { return (n < 0 ? '-' : '') + fmtRpFull(Math.abs(n)); };
+  var baris = akun.map(function(a) {
+    var s = saldo[a.id] || { d: 0, k: 0 }, n = s.d - s.k; total += n;
+    return '<div style="display:flex;align-items:center;gap:12px;padding:10px 4px">' + _kasAkunIkonHtml(a) +
+      '<div style="flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + _kasAkEsc(a.nama) + '</div>' +
+      '<div style="font-size:15px;font-weight:700;flex-shrink:0;color:' + (n < 0 ? 'var(--danger)' : n > 0 ? 'var(--ok)' : 'var(--ink3)') + '">' + rf(n) + '</div></div>';
+  }).join('') || '<div style="padding:24px 4px;text-align:center;color:var(--ink3)">Belum ada akun Kas &amp; Bank</div>';
+  var ov = document.getElementById('kas-saldo-akun-ov');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'kas-saldo-akun-ov';
+    ov.onclick = function(e) { if (e.target === ov) kasTipeSaldoTutup(); };
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9100;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = '<div id="kas-saldo-akun-sheet" style="background:var(--cream);width:100%;max-width:520px;height:67vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease">' +
+    '<div style="padding:8px 0 0"><div style="width:40px;height:4px;border-radius:2px;background:var(--ink4);margin:0 auto 10px"></div>' +
+    '<div style="text-align:center;font-weight:700;font-size:15px;padding-bottom:10px;border-bottom:1px solid var(--ovl-0_06)">Saldo Kas &amp; Bank</div></div>' +
+    '<div style="padding:12px 20px;border-bottom:1px solid var(--ovl-0_06)"><div style="font-size:12px;color:var(--ink3);font-weight:600;letter-spacing:.3px;text-transform:uppercase">Total Saldo</div>' +
+    '<div style="font-size:22px;font-weight:800;color:' + (total < 0 ? 'var(--danger)' : 'var(--ok)') + '">' + rf(total) + '</div></div>' +
+    '<div style="flex:1;min-height:0;overflow-y:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom))">' + baris + '</div></div>';
+  ov.style.display = 'flex';
+  requestAnimationFrame(function() { var sh = document.getElementById('kas-saldo-akun-sheet'); if (sh) sh.style.transform = 'translateY(0)'; });
+}
+function kasTipeSaldoTutup() {
+  var ov = document.getElementById('kas-saldo-akun-ov');
+  if (ov) ov.style.display = 'none';
 }
 
 function _kasGetSaldoMap() {

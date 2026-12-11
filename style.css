@@ -4341,19 +4341,6 @@ input[type="month"]::-webkit-calendar-picker-indicator {
   -webkit-tap-highlight-color: transparent;
 }
 .kas-tipe-cell:active { background: var(--cream4); border-color: var(--ovl-0_22); }
-.kas-tipe-saldo {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  box-sizing: border-box;
-  max-height: 72px;
-  overflow-y: auto;
-  padding: 8px 4px 8px 6px;
-}
-.kas-tipe-saldo-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; line-height: 1.3; }
-.kas-tipe-saldo-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); }
-.kas-tipe-saldo-row b { flex-shrink: 0; font-size: 13px; }
 .kas-tipe-cell-full {
   grid-column: 1 / -1;
   flex-direction: row;
