@@ -894,7 +894,7 @@ function _kasInjectSheets() {
           <option value="pribadi">Pribadi</option>
         </select>
       </div>
-      <div class="form-group" id="akun-limit-wrap" style="flex:1 1 100%;min-width:120px;display:none"><label>Limit Kredit <span style="color:var(--ink3);font-weight:400">(opsional — plafon, mis. SPayLater 300000)</span></label><input type="number" id="akun-limit" min="0" step="1000" placeholder="kosong = tanpa limit"></div>
+      <div class="form-group" id="akun-limit-wrap" style="flex:1 1 100%;min-width:120px;display:none"><label>Limit Kredit <span style="color:var(--ink3);font-weight:400">(opsional — plafon, mis. SPayLater 300.000)</span></label><input type="text" inputmode="numeric" id="akun-limit" placeholder="kosong = tanpa limit"></div>
       <div class="form-group" id="akun-induk-wrap" style="flex:1 1 100%;min-width:120px"><label>Akun Induk <span style="color:var(--ink3);font-weight:400">(opsional — mengelompokkan di tabel)</span></label>
         <select id="akun-induk" style="width:100%"><option value="">— tanpa induk —</option></select>
       </div>
@@ -1902,7 +1902,7 @@ async function kasSimpanAkun() {
     } else {
       data.sub_kelompok = _kasAkVal('akun-sub').trim() || null;
     }
-    if (_kasAkunSiap3) { var lm = Number(_kasAkVal('akun-limit')); data.limit_kredit = (kel === 'kewajiban' && lm > 0) ? lm : null; }
+    if (_kasAkunSiap3) { var lm = idrVal('akun-limit'); data.limit_kredit = (kel === 'kewajiban' && lm > 0) ? lm : null; }
     if (_kasAkunSiap2) { data.ikon = _kasAkVal('akun-ikon').trim() || null; data.warna = _kasAkVal('akun-warna').trim() || null; }
     if (id && _kasAkunSiap) {   // akun yang punya sub akun tidak boleh pindah kelompok / buku (sub akun harus sekelompok & sebuku dengan induknya)
       var lama = _kasAkunMap[id];
@@ -1954,7 +1954,7 @@ async function kasEditAkun(id) {
     document.getElementById('akun-tunai').checked = !!a.is_tunai;
     kasAkunFormRefresh();
   }
-  var lmEl = document.getElementById('akun-limit'); if (lmEl) lmEl.value = a.limit_kredit != null ? a.limit_kredit : '';
+  idrSet('akun-limit', a.limit_kredit);
   if (_kasAkunSiap2) {
     var ik = a.ikon || '', ge = document.getElementById('akun-ikon-pick'); if (ge) ge.style.display = 'none';
     document.getElementById('akun-ikon').value = ik; document.getElementById('akun-warna').value = a.warna || '';
@@ -4588,6 +4588,11 @@ function _kasAkunPickerRender(q, currentVal) {
       var col   = saldo > 0 ? 'var(--ok)' : saldo < 0 ? 'var(--danger)' : 'var(--ink3)';
       var fmt   = (saldo < 0 ? '(' : '') + 'Rp' + Math.abs(saldo).toLocaleString('id-ID') + (saldo < 0 ? ')' : '');
       saldoHtml = '<span class="kas-akun-saldo" style="color:' + col + '">' + fmt + '</span>';
+    }
+    var lim = (a.kelompok === 'kewajiban') ? Number(a.limit_kredit) || 0 : 0;   // akun berlimit (mis. S-PAYLATER): tampilkan sisa limit = limit − terpakai
+    if (lim > 0) {
+      var sl = saldoMap[a.id] || { d: 0, k: 0 }, sisa = lim - (sl.k - sl.d);
+      saldoHtml = '<span class="kas-akun-saldo" style="color:' + (sisa > 0 ? 'var(--ok)' : 'var(--danger)') + '">Sisa ' + (sisa < 0 ? '(' : '') + 'Rp' + Math.abs(sisa).toLocaleString('id-ID') + (sisa < 0 ? ')' : '') + '</span>';
     }
     return '<div class="kas-akun-item' + (isActive ? ' active' : '') + '" data-val="' + a.id + '" onclick="kasAkunPickerSelectItem(this)">'
       + _kasAkunIkonHtml(a) + '<span class="kas-akun-nama">' + label + '</span>' + saldoHtml + '</div>';
