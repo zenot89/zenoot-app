@@ -17,7 +17,9 @@ document.getElementById('page-keuangan-pribadi').innerHTML = `
       #page-keuangan-pribadi .kp-bar .kp-prive-btn { margin-left:0; }
     }
     #page-keuangan-pribadi .kp-bulan-btn { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
-    #page-keuangan-pribadi .kp-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px; }
+    #page-keuangan-pribadi .kp-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px; overflow:hidden; max-height:600px; opacity:1; transition:max-height .25s ease, margin .25s ease, opacity .2s ease; }
+    /* Minimize minicard (12 Des 2026, konsep sama dengan top-bar Kas & Jurnal): usap ke atas = ciut, usap ke bawah = buka lagi */
+    #page-keuangan-pribadi .kp-grid.kp-grid-collapsed { max-height:0; margin-bottom:0; opacity:0; pointer-events:none; }
     @media (max-width:900px) { #page-keuangan-pribadi .kp-grid { grid-template-columns:repeat(2,1fr); } }
     #page-keuangan-pribadi .kp-note { margin-bottom:10px; padding:10px 14px; background:var(--cream2); border:2px dashed var(--ink3); font-size:13px; color:var(--ink2); line-height:1.7; }
     #page-keuangan-pribadi .kp-warn { color:var(--danger); font-weight:700; }
@@ -182,6 +184,22 @@ function kpCatat() {
   setTimeout(function() { if (typeof kasSetBuku === 'function') kasSetBuku('pribadi'); if (typeof kasShowForm === 'function') kasShowForm(); }, 250);
 }
 
+// Minimize minicard: usap ke atas di kartu/minicard → ciut; usap ke bawah → terbuka (initSwipeCollapse, app.js). Hanya layar sentuh, seperti Kas & Jurnal.
+function kpInitMinimize() {
+  if (!window.matchMedia('(hover: none) and (pointer: coarse)').matches) return;
+  var grid = document.querySelector('#page-keuangan-pribadi .kp-grid');
+  var zona = document.querySelector('#page-keuangan-pribadi > .card');
+  if (!grid || grid._kpSwipe) return;
+  grid._kpSwipe = true;
+  initSwipeCollapse(grid, grid, 50, 'kp-grid-collapsed');
+  if (zona) initSwipeCollapse(zona, grid, 50, 'kp-grid-collapsed');
+}
+
 document.addEventListener('zenot:page', function(e) {
-  if (e && e.detail && e.detail.page === 'keuangan-pribadi') kpLoad();
+  if (e && e.detail && e.detail.page === 'keuangan-pribadi') {
+    var g = document.querySelector('#page-keuangan-pribadi .kp-grid');
+    if (g) g.classList.remove('kp-grid-collapsed');
+    kpInitMinimize();
+    kpLoad();
+  }
 });

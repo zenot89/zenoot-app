@@ -6,12 +6,16 @@
 document.getElementById('page-tagihan-pribadi').innerHTML = `
   <style>
     #page-tagihan-pribadi td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-    #page-tagihan-pribadi .tg-bar { display:flex; gap:10px; align-items:center; margin-bottom:12px; }
     #page-tagihan-pribadi .tg-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
     #page-tagihan-pribadi .tg-chip { font-size:11px; font-weight:700; }
   </style>
-  <div class="tg-bar"><button class="btn btn-sm" onclick="tgLoad()" title="Refresh"><i class="ti ti-refresh"></i></button></div>
+  <div class="zd-tabbar" role="tablist">
+    <div class="zd-tabbar-left"><button class="btn btn-sm" onclick="tgLoad()" title="Refresh"><i class="ti ti-refresh"></i></button></div>
+    <button class="zd-tab active" data-tab="tagihan" onclick="tgTab('tagihan')"><i class="ti ti-calendar-due"></i> Tagihan</button>
+    <button class="zd-tab" data-tab="riwayat" onclick="tgTab('riwayat')"><i class="ti ti-history"></i> Riwayat Pembayaran</button>
+  </div>
   <div id="tg-pesan"></div>
+  <div class="zd-tab-panel zd-tab-active" id="tg-tab-tagihan">
   <div class="tg-grid">
     <div class="metric"><div class="m-label">Total Tagihan</div><div class="m-value" id="tg-total">—</div><div class="m-delta">akun berjatuh tempo</div></div>
     <div class="metric"><div class="m-label">Terdekat</div><div class="m-value" id="tg-dekat">—</div><div class="m-delta" id="tg-dekat-sub">&nbsp;</div></div>
@@ -20,11 +24,20 @@ document.getElementById('page-tagihan-pribadi').innerHTML = `
     <div class="card-title"><i class="ti ti-calendar-due"></i> Tagihan</div>
     <table class="tbl"><tbody id="tg-tbody"><tr><td style="color:var(--ink3);font-style:italic">Memuat...</td></tr></tbody></table>
   </div>
+  </div>
+  <div class="zd-tab-panel" id="tg-tab-riwayat">
   <div class="card">
     <div class="card-title"><i class="ti ti-history"></i> Riwayat Pembayaran</div>
     <table class="tbl"><tbody id="tg-riwayat"><tr><td style="color:var(--ink3);font-style:italic">Memuat...</td></tr></tbody></table>
   </div>
+  </div>
 `;
+
+// Tab Tagihan | Riwayat Pembayaran (gaya sama dengan tab Dashboard: kelas zd-tabbar / zd-tab / zd-tab-panel di style.css)
+function tgTab(nama) {
+  document.querySelectorAll('#page-tagihan-pribadi .zd-tab').forEach(function(b) { b.classList.toggle('active', b.dataset.tab === nama); });
+  document.querySelectorAll('#page-tagihan-pribadi .zd-tab-panel').forEach(function(p) { p.classList.toggle('zd-tab-active', p.id === 'tg-tab-' + nama); });
+}
 
 // Jatuh tempo berikutnya (hari ini masih dihitung) untuk tanggal tiap bulan; bulan pendek (mis. Feb) dipakai tanggal terakhir bulannya
 function tgJatuhTempoBerikut(tgl, now) {
@@ -94,5 +107,5 @@ function tgBayar() {
 }
 
 document.addEventListener('zenot:page', function(e) {
-  if (e && e.detail && e.detail.page === 'tagihan-pribadi') tgLoad();
+  if (e && e.detail && e.detail.page === 'tagihan-pribadi') { tgTab('tagihan'); tgLoad(); }
 });

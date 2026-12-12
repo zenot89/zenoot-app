@@ -1187,10 +1187,15 @@ setTimeout(() => { if (typeof rerenderUI === 'function') rerenderUI(document.get
     tracking = false;
     if (!isHoriz) return;
     var dx = e.changedTouches[0].clientX - startX;
+    var dy = e.changedTouches[0].clientY - startY;
     var dt = Date.now() - startT;
-    var isFlick = Math.abs(dx) / Math.max(dt, 1) > 0.3;
-    if (dx < -40 || (isFlick && dx < -20)) goRelative(1);
-    else if (dx > 40 || (isFlick && dx > 20)) goRelative(-1);
+    if (Math.abs(dx) < Math.abs(dy) * 1.6) return;   // harus benar-benar mendatar, usapan miring/lurus ke bawah diabaikan
+    // Penahan (12 Des 2026): geser sedikit (mis. mau melihat total di Catatan) TIDAK pindah halaman. Pindah hanya kalau usapan
+    // panjang (>= 30% lebar layar, min 110px) atau lemparan cepat yang juga cukup jauh (>= 80px, > 0.6 px/ms).
+    var jauh = Math.max(110, window.innerWidth * 0.3);
+    var isFlick = Math.abs(dx) >= 80 && Math.abs(dx) / Math.max(dt, 1) > 0.6;
+    if (dx < -jauh || (isFlick && dx < 0)) goRelative(1);
+    else if (dx > jauh || (isFlick && dx > 0)) goRelative(-1);
   }, { passive: true });
 
   wrap.addEventListener('touchcancel', function() { tracking = false; isHoriz = null; }, { passive: true });
@@ -1654,7 +1659,7 @@ async function gdgWEnsureAkunJurnal() {
       dbGetAkun('&order=kode.asc'),
       dbGet('jurnal', '&order=tanggal.asc'),
     ]);
-    _gdgWAkunAll   = akun   || [];
+    _gdgWAkunAll   = (akun || []).filter(a => (a.entitas || 'usaha') === 'pribadi');   // Gadag = uang pribadi: akun buku Usaha (mis. pembayaran BRI usaha) TIDAK ikut Overview/Anggaran/Cost (12 Des 2026)
     _gdgWJurnalAll = jurnal || [];
     _gdgWAkunLoaded = true;
     return true;
