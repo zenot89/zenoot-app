@@ -29,7 +29,7 @@
    Data tetap satu Supabase yang sama. Hanya soal TAMPILAN: menu usaha disembunyikan, Kas & Jurnal terkunci di Buku Pribadi (kas.js: window.ZENOT_PRIBADI). */
 (function () {
   window.ZENOT_PRIBADI = true;
-  var ALLOW = ['kas', 'keuangan-pribadi', 'anggaran-pribadi', 'gadag'];
+  var ALLOW = ['kas', 'keuangan-pribadi', 'anggaran-pribadi', 'gadag', 'tagihan-pribadi', 'rekening-pribadi', 'kewajiban-pribadi'];
   function tag(sel) { return document.querySelector(sel); }
   var st = document.createElement('style');
   st.textContent =
@@ -121,6 +121,9 @@
     <div class="nav-group-body">
       <button class="nav-item" onclick="gotoPage('kas',this)"><span class="ni-icon"><i class="ti ti-cash"></i></span><span class="ni-label">Cash Pribadi</span></button>
       <button class="nav-item" onclick="gotoPage('gadag',this)"><span class="ni-icon"><i class="ti ti-scissors"></i></span><span class="ni-label">Gadag</span></button>
+      <button class="nav-item" onclick="gotoPage('tagihan-pribadi',this)"><span class="ni-icon"><i class="ti ti-calendar-due"></i></span><span class="ni-label">Tagihan</span></button>
+      <button class="nav-item" onclick="gotoPage('rekening-pribadi',this)"><span class="ni-icon"><i class="ti ti-wallet"></i></span><span class="ni-label">Kas &amp; Rekening</span></button>
+      <button class="nav-item" onclick="gotoPage('kewajiban-pribadi',this)"><span class="ni-icon"><i class="ti ti-credit-card"></i></span><span class="ni-label">Kewajiban</span></button>
       <button class="nav-item" onclick="gotoPage('keuangan-pribadi',this)"><span class="ni-icon"><i class="ti ti-user-dollar"></i></span><span class="ni-label">Keuangan Pribadi</span></button>
       <button class="nav-item" onclick="gotoPage('cost-produksi',this)"><span class="ni-icon"><i class="ti ti-chart-donut"></i></span><span class="ni-label">Cost Produksi</span></button>
       <button class="nav-item" onclick="gotoPage('hutang-supplier',this)"><span class="ni-icon"><i class="ti ti-truck-delivery"></i></span><span class="ni-label">Hutang Barang</span></button>
@@ -207,6 +210,9 @@
     <div id="page-stok-masuk" class="page"></div>
     <div id="page-keuangan-pribadi" class="page"></div>
     <div id="page-anggaran-pribadi" class="page"></div>
+    <div id="page-tagihan-pribadi" class="page"></div>
+    <div id="page-rekening-pribadi" class="page"></div>
+    <div id="page-kewajiban-pribadi" class="page"></div>
     <div id="page-kas" class="page"></div>
     <div id="page-gadag" class="page"></div>
     <div id="page-jurnal-penjualan" class="page"></div>
@@ -271,7 +277,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261212-45d1cbe1edb1';
+  window.APP_BUILD = '20261211-f81ed55fb1c0';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible
@@ -280,7 +286,7 @@
     var v = window.APP_BUILD;
     var scripts = [
       'dialog.js','rough-ui.js','supabase.js','app.js','periode-picker.js','dashboard.js',
-      'produk.js','stok.js','discontinue.js','restock.js','stok-masuk.js','kas.js','keuangan-pribadi.js','anggaran-pribadi.js','gadag.js',
+      'produk.js','stok.js','discontinue.js','restock.js','stok-masuk.js','kas.js','keuangan-pribadi.js','anggaran-pribadi.js','rekening-pribadi.js','tagihan-pribadi.js','gadag.js',
       'jurnal-penjualan.js','produk-terjual.js',
       'channel-master.js',
       'shopee-auth.js','shopee-sync.js','networth.js',

@@ -19,8 +19,6 @@ document.getElementById('page-keuangan-pribadi').innerHTML = `
     #page-keuangan-pribadi .kp-bulan-btn { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
     #page-keuangan-pribadi .kp-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px; }
     @media (max-width:900px) { #page-keuangan-pribadi .kp-grid { grid-template-columns:repeat(2,1fr); } }
-    #page-keuangan-pribadi .kp-cols { display:grid; grid-template-columns:1.4fr 1fr; gap:12px; align-items:start; }
-    @media (max-width:900px) { #page-keuangan-pribadi .kp-cols { grid-template-columns:1fr; } }
     #page-keuangan-pribadi .kp-note { margin-bottom:10px; padding:10px 14px; background:var(--cream2); border:2px dashed var(--ink3); font-size:13px; color:var(--ink2); line-height:1.7; }
     #page-keuangan-pribadi .kp-warn { color:var(--danger); font-weight:700; }
     #page-keuangan-pribadi .kp-bar-wrap { height:6px; background:var(--cream3); border-radius:3px; overflow:hidden; margin-top:4px; }
@@ -45,7 +43,6 @@ document.getElementById('page-keuangan-pribadi').innerHTML = `
     <div class="metric"><div class="m-label" id="kp-keluar-lbl">Pengeluaran</div><div class="m-value" id="kp-keluar">—</div><div class="m-delta" id="kp-keluar-sub">semua akun beban pribadi</div></div>
     <div class="metric"><div class="m-label">Dari Usaha (Prive)</div><div class="m-value" id="kp-prive">—</div><div class="m-delta" id="kp-prive-sub">diambil dari usaha</div></div>
   </div>
-  <div class="kp-cols">
     <div class="card">
       <div class="card-title"${window.ZENOT_PRIBADI ? ' style="display:flex;align-items:center;gap:8px"' : ''}><i class="ti ti-receipt-2"></i> Pengeluaran per Akun${window.ZENOT_PRIBADI ? '<button class="btn btn-sm" style="margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap" onclick="gotoPage(\'anggaran-pribadi\',null)"><i class="ti ti-target-arrow"></i> Atur Anggaran</button>' : ''}</div>
       <table class="tbl">
@@ -53,17 +50,6 @@ document.getElementById('page-keuangan-pribadi').innerHTML = `
         <tbody id="kp-beban-tbody"><tr><td colspan="3" style="color:var(--ink3);font-style:italic">Memuat...</td></tr></tbody>
       </table>
     </div>
-    <div>
-      <div class="card" style="margin-bottom:12px">
-        <div class="card-title"><i class="ti ti-wallet"></i> Kas &amp; Rekening Pribadi</div>
-        <table class="tbl"><tbody id="kp-aset-tbody"><tr><td style="color:var(--ink3);font-style:italic">Memuat...</td></tr></tbody></table>
-      </div>
-      <div class="card">
-        <div class="card-title"><i class="ti ti-credit-card"></i> Kewajiban Pribadi</div>
-        <table class="tbl"><tbody id="kp-kwj-tbody"><tr><td style="color:var(--ink3);font-style:italic">Memuat...</td></tr></tbody></table>
-      </div>
-    </div>
-  </div>
 `;
 
 function _kpRp(n) { n = Math.round(Number(n) || 0); return (n < 0 ? '-' : '') + 'Rp' + Math.abs(n).toLocaleString('id-ID'); }
@@ -97,12 +83,12 @@ function kpHitung(akun, jurnal, anggaran, rng) {
     if (!akunAktif(a) && !s.d && !s.k && !s.real) return;   // rekening / akun yang diarsipkan & kosong tidak ikut daftar
     if (a.kelompok === 'aset') {
       var saldo = s.d - s.k;
-      out.aset.push({ nama: a.nama, kode: a.kode, saldo: saldo });
+      out.aset.push({ id: a.id, nama: a.nama, kode: a.kode, saldo: saldo });
       out.asetTotal += Math.max(0, saldo);
       if (akunFlag(a, 'kas')) out.kas += Math.max(0, saldo);
     } else if (a.kelompok === 'kewajiban') {
       var sk = s.k - s.d;
-      out.kwj.push({ nama: a.nama, kode: a.kode, saldo: sk, limit: Number(a.limit_kredit) || 0 });
+      out.kwj.push({ id: a.id, nama: a.nama, kode: a.kode, saldo: sk, limit: Number(a.limit_kredit) || 0, jt: Number(a.jatuh_tempo_tgl) || 0 });
       out.kwjTotal += Math.max(0, sk);
     } else if (a.kelompok === 'beban') {
       out.beban.push({ id: a.id, nama: a.nama, kode: a.kode, real: s.real, anggaran: ang[a.id] || 0 });
@@ -176,20 +162,6 @@ function kpRender(d) {
         + '<td class="num" style="color:var(--ink3)">' + (b.anggaran > 0 ? _kpRp(b.anggaran) : '—') + '</td></tr>';
     }).join('') : '<tr><td colspan="3" style="color:var(--ink3);font-style:italic">Belum ada akun beban pribadi</td></tr>';
   }
-  var ab = document.getElementById('kp-aset-tbody');
-  if (ab) ab.innerHTML = d.aset.length ? d.aset.map(function(a) {
-    return '<tr><td>' + _kpEsc(a.nama) + '</td><td class="num"' + (a.saldo < 0 ? ' style="color:var(--danger)"' : '') + '>' + _kpRp(a.saldo) + '</td></tr>';
-  }).join('') : '<tr><td style="color:var(--ink3);font-style:italic">Belum ada akun aset pribadi</td></tr>';
-  var kb = document.getElementById('kp-kwj-tbody');
-  if (kb) kb.innerHTML = d.kwj.length ? d.kwj.map(function(a) {
-    if (a.limit > 0) {
-      var pct = Math.max(0, Math.min(a.saldo / a.limit * 100, 100)), lewat = a.saldo > a.limit;
-      return '<tr><td>' + _kpEsc(a.nama) + '<div class="kp-bar-wrap"><div class="kp-bar-fill" style="width:' + pct.toFixed(0) + '%;' + (lewat ? 'background:var(--danger)' : '') + '"></div></div>'
-        + '<div style="font-size:11px;color:var(--ink3);margin-top:2px">Terpakai ' + _kpRp(a.saldo) + ' / Limit ' + _kpRp(a.limit) + '</div></td>'
-        + '<td class="num"><div' + (lewat ? ' style="color:var(--danger);font-weight:700"' : '') + '>' + _kpRp(a.limit - a.saldo) + '</div><div style="font-size:11px;color:var(--ink3)">sisa limit</div></td></tr>';
-    }
-    return '<tr><td>' + _kpEsc(a.nama) + '</td><td class="num">' + _kpRp(a.saldo) + '</td></tr>';
-  }).join('') : '<tr><td style="color:var(--ink3);font-style:italic">Tidak ada kewajiban pribadi</td></tr>';
 }
 
 // Ambil Prive = buka Kas & Jurnal langsung di form transfer Kas Usaha → Kas Pribadi
