@@ -131,6 +131,8 @@ Ada 3 repo GitHub terpisah, jangan sampai file ketuker:
 - HP: kolom No/GPM/Jatah Iklan (tab ROAS) dan No/Selisih/Status (tab PRICE) disembunyikan supaya hasil utama (ROAS Dipasang / Harga Minimal) muat tanpa geser kiri-kanan.
 - Masih dibahas: voucher+retur (±7,4% di bawah harga normal → ROAS bisa naik jauh), Set ROAS per bulan sebagai riwayat, rata-rata toleransi beberapa bulan, angka target Operasional (Setting 7% vs aktual Overview 20,1%), nasib Proyeksi Harga lama (ACOS sebagai input, kartu "contoh harga jual").
 
+- Limit kredit akun Kewajiban (12 Des 2026, kas.js + keuangan-pribadi.js + `zenoot-limit-kredit.sql`): kolom `kas_akun.limit_kredit` (plafon, mis. S-PAYLATER 300rb) diisi di form akun (hanya kelompok Kewajiban; aktif kalau `_kasAkunSiap3`). Limit BUKAN transaksi/jurnal; Terpakai = saldo kewajiban dari jurnal, Sisa = Limit − Terpakai. Tampil di kartu Kewajiban Pribadi (Keuangan Pribadi): nama, bar persen, Terpakai / Limit, sisa limit.
+
 ## Belum kelar / open issue
 
 - Sistem Re-Stock ada 2 versi gak sinkron: restock.js (baca produk.boss langsung, semua supplier) vs hutang-supplier.js tab Re Stock (filter Reseller/PO doang, prioritas link hutang_barang). SKU sama bisa beda status/boss di 2 tempat. User minta di-skip dulu, dipikirin ulang arahnya (satuin sistem / bikin gate keliatan di UI).

@@ -894,6 +894,7 @@ function _kasInjectSheets() {
           <option value="pribadi">Pribadi</option>
         </select>
       </div>
+      <div class="form-group" id="akun-limit-wrap" style="flex:1 1 100%;min-width:120px;display:none"><label>Limit Kredit <span style="color:var(--ink3);font-weight:400">(opsional — plafon, mis. SPayLater 300000)</span></label><input type="number" id="akun-limit" min="0" step="1000" placeholder="kosong = tanpa limit"></div>
       <div class="form-group" id="akun-induk-wrap" style="flex:1 1 100%;min-width:120px"><label>Akun Induk <span style="color:var(--ink3);font-weight:400">(opsional — mengelompokkan di tabel)</span></label>
         <select id="akun-induk" style="width:100%"><option value="">— tanpa induk —</option></select>
       </div>
@@ -1366,6 +1367,7 @@ async function kasLoadAkun(tanpaPakai) {
     _kasAkunRows.forEach(a => { _kasAkunMap[a.id] = a; });
     _kasAkunSiap = !!(_kasAkunRows.length && ('jenis_id' in _kasAkunRows[0]) && ('aktif' in _kasAkunRows[0]) && _AKUN_JENIS.ok);
     _kasAkunSiap2 = !!(_kasAkunRows.length && ('ikon' in _kasAkunRows[0]) && ('urut' in _kasAkunRows[0]));
+    _kasAkunSiap3 = !!(_kasAkunRows.length && ('limit_kredit' in _kasAkunRows[0]));
     _kasRegVirt();
     _kasBukuSync();
     kasRenderAkunTabel();
@@ -1434,6 +1436,7 @@ var _kasAkunTab = 'aset';
 var _kasAkunTampilArsip = false;
 var _kasAkunModePilih = false;
 var _kasAkunPilih = {};
+var _kasAkunSiap3 = false;        // kolom limit_kredit ada (zenoot-limit-kredit.sql sudah dijalankan)
 var _kasAkunSiap2 = false;        // kolom ikon, warna, urut ada (zenoot-kelola-akun-2.sql sudah dijalankan)
 var _KAS_WARNA = ['#E4572E','#F18F01','#F4C430','#7CB518','#2E933C','#17A398','#2B86C5','#3D5A80','#6A4C93','#C2185B','#8D6E63','#455A64'];
 var _KAS_WARNA_DEF = { aset: '#2B86C5', kewajiban: '#E4572E', modal: '#6A4C93', pendapatan: '#2E933C', beban: '#F18F01' };
@@ -1843,6 +1846,7 @@ function _kasAkunTurunan(id) {   // id semua turunan akun (untuk mencegah induk 
 }
 function kasAkunFormRefresh() {
   var siap = _kasAkunSiap, kel = _kasAkVal('akun-kelompok'), ent = _kasAkVal('akun-entitas'), editId = _kasAkVal('akun-edit-id');
+  var wL = document.getElementById('akun-limit-wrap'); if (wL) wL.style.display = (_kasAkunSiap3 && kel === 'kewajiban') ? '' : 'none';
   var wJ = document.getElementById('akun-jenis-wrap'), wS = document.getElementById('akun-sub-wrap'), wI = document.getElementById('akun-induk-wrap'), wT = document.getElementById('akun-tunai-wrap'), wB = document.getElementById('akun-jenis-baru-wrap');
   if (wJ) wJ.style.display = siap ? '' : 'none';
   if (wS) wS.style.display = siap ? 'none' : '';
@@ -1898,6 +1902,7 @@ async function kasSimpanAkun() {
     } else {
       data.sub_kelompok = _kasAkVal('akun-sub').trim() || null;
     }
+    if (_kasAkunSiap3) { var lm = Number(_kasAkVal('akun-limit')); data.limit_kredit = (kel === 'kewajiban' && lm > 0) ? lm : null; }
     if (_kasAkunSiap2) { data.ikon = _kasAkVal('akun-ikon').trim() || null; data.warna = _kasAkVal('akun-warna').trim() || null; }
     if (id && _kasAkunSiap) {   // akun yang punya sub akun tidak boleh pindah kelompok / buku (sub akun harus sekelompok & sebuku dengan induknya)
       var lama = _kasAkunMap[id];
@@ -1913,7 +1918,7 @@ async function kasSimpanAkun() {
 }
 
 function kasResetFormAkun() {
-  ['akun-edit-id','akun-kode','akun-nama','akun-sub','akun-jenis-baru'].forEach(id => { var el = document.getElementById(id); if (el) el.value = ''; });
+  ['akun-edit-id','akun-kode','akun-nama','akun-sub','akun-jenis-baru','akun-limit'].forEach(id => { var el = document.getElementById(id); if (el) el.value = ''; });
   document.getElementById('akun-kelompok').value = _kasAkunTab || 'aset';                          // akun baru ikut tab kelompok yang sedang dibuka
   document.getElementById('akun-entitas').value  = _kasAkunBukuAktif();                              // dan buku (Usaha / Pribadi) di Kelola Akun
   ['akun-ikon','akun-warna','akun-ikon-emoji'].forEach(id => { var el = document.getElementById(id); if (el) el.value = ''; });
@@ -1949,6 +1954,7 @@ async function kasEditAkun(id) {
     document.getElementById('akun-tunai').checked = !!a.is_tunai;
     kasAkunFormRefresh();
   }
+  var lmEl = document.getElementById('akun-limit'); if (lmEl) lmEl.value = a.limit_kredit != null ? a.limit_kredit : '';
   if (_kasAkunSiap2) {
     var ik = a.ikon || '', ge = document.getElementById('akun-ikon-pick'); if (ge) ge.style.display = 'none';
     document.getElementById('akun-ikon').value = ik; document.getElementById('akun-warna').value = a.warna || '';

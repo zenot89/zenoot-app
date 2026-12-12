@@ -102,7 +102,7 @@ function kpHitung(akun, jurnal, anggaran, rng) {
       if (akunFlag(a, 'kas')) out.kas += Math.max(0, saldo);
     } else if (a.kelompok === 'kewajiban') {
       var sk = s.k - s.d;
-      out.kwj.push({ nama: a.nama, kode: a.kode, saldo: sk });
+      out.kwj.push({ nama: a.nama, kode: a.kode, saldo: sk, limit: Number(a.limit_kredit) || 0 });
       out.kwjTotal += Math.max(0, sk);
     } else if (a.kelompok === 'beban') {
       out.beban.push({ id: a.id, nama: a.nama, kode: a.kode, real: s.real, anggaran: ang[a.id] || 0 });
@@ -182,6 +182,12 @@ function kpRender(d) {
   }).join('') : '<tr><td style="color:var(--ink3);font-style:italic">Belum ada akun aset pribadi</td></tr>';
   var kb = document.getElementById('kp-kwj-tbody');
   if (kb) kb.innerHTML = d.kwj.length ? d.kwj.map(function(a) {
+    if (a.limit > 0) {
+      var pct = Math.max(0, Math.min(a.saldo / a.limit * 100, 100)), lewat = a.saldo > a.limit;
+      return '<tr><td>' + _kpEsc(a.nama) + '<div class="kp-bar-wrap"><div class="kp-bar-fill" style="width:' + pct.toFixed(0) + '%;' + (lewat ? 'background:var(--danger)' : '') + '"></div></div>'
+        + '<div style="font-size:11px;color:var(--ink3);margin-top:2px">Terpakai ' + _kpRp(a.saldo) + ' / Limit ' + _kpRp(a.limit) + '</div></td>'
+        + '<td class="num"><div' + (lewat ? ' style="color:var(--danger);font-weight:700"' : '') + '>' + _kpRp(a.limit - a.saldo) + '</div><div style="font-size:11px;color:var(--ink3)">sisa limit</div></td></tr>';
+    }
     return '<tr><td>' + _kpEsc(a.nama) + '</td><td class="num">' + _kpRp(a.saldo) + '</td></tr>';
   }).join('') : '<tr><td style="color:var(--ink3);font-style:italic">Tidak ada kewajiban pribadi</td></tr>';
 }
