@@ -28,9 +28,9 @@
 // ─── LOGO ZENOOT (bulat) buat header PDF — di-preload sekali jadi dataURL
 // pas modul ke-load, biar pas tombol "Export PDF" dipencet gak nunggu
 // fetch dulu (biasanya udah keburu selesai). File sama persis kayak yang
-// dipakai di sidebar (logo.png, transparan, bentuk bulat).
+// dipakai di sidebar (assets/img/logo.png, transparan, bentuk bulat).
 var _hsLogoDataUrl = null;
-var _hsLogoReady = fetch('logo.png').then(function(r){ return r.blob(); }).then(function(blob){
+var _hsLogoReady = fetch('assets/img/logo.png').then(function(r){ return r.blob(); }).then(function(blob){
   return new Promise(function(resolve) {
     var reader = new FileReader();
     reader.onload = function(){ _hsLogoDataUrl = reader.result; resolve(_hsLogoDataUrl); };

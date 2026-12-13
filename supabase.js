@@ -223,7 +223,7 @@ function _zShowLogin() {
   ov.setAttribute('aria-modal', 'true');
   ov.innerHTML =
     '<form class="zl-card" id="zl-form" novalidate>' +
-      '<img class="zl-logo" src="logo.png" alt="zenOt" onerror="this.style.display=\'none\'">' +
+      '<img class="zl-logo" src="assets/img/logo.png" alt="zenOt" onerror="this.style.display=\'none\'">' +
       '<div class="zl-title">zenOt</div>' +
       '<div class="zl-sub">Masuk untuk melanjutkan</div>' +
       '<label class="zl-lbl" for="zl-email">EMAIL</label>' +
@@ -633,7 +633,7 @@ function _zPinScreen(o) {
           '<button type="button" class="zp-k zp-ghost" data-k="del" aria-label="Hapus">' + _Z_SVG_DEL + '</button>';
   el.innerHTML =
     '<div class="zp-wrap">' +
-      '<div class="zp-top"><img class="zp-logo" src="logo.png" alt="zenOt" onerror="this.style.display=\'none\'"><div><div class="zp-title">' + (o.title || 'Masukkan PIN') + '</div><div class="zp-sub">' + (o.sub || '') + '</div></div></div>' +
+      '<div class="zp-top"><img class="zp-logo" src="assets/img/logo.png" alt="zenOt" onerror="this.style.display=\'none\'"><div><div class="zp-title">' + (o.title || 'Masukkan PIN') + '</div><div class="zp-sub">' + (o.sub || '') + '</div></div></div>' +
       '<div class="zp-mid"><div class="zp-dots" id="zp-dots">' + dots + '</div><div class="zp-msg" id="zp-msg" role="alert"></div>' +
         (o.forgot ? '<button type="button" class="zp-link" id="zp-forgot">Lupa PIN? Masuk dengan password</button>' : '') + '</div>' +
       '<div class="zp-pad">' + keys + '</div>' +
@@ -733,7 +733,7 @@ function _zShowLockScreen() {
   ov.innerHTML =
     '<div class="zk-wrap">' +
       '<div class="zk-top">' +
-        '<img class="zk-logo" src="logo.png" alt="zenOt" onerror="this.style.display=\'none\'">' +
+        '<img class="zk-logo" src="assets/img/logo.png" alt="zenOt" onerror="this.style.display=\'none\'">' +
         '<div><div class="zk-title">zenOt</div><div class="zk-sub">Terkunci</div></div>' +
       '</div>' +
       '<div class="zk-mid"><div class="zk-hint">' + (face ? 'Ketuk tombol untuk membuka' : 'Ketuk tombol untuk memasukkan PIN') + '</div><div class="zk-err" id="zk-err" role="alert"></div>' +

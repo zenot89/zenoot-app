@@ -7,20 +7,20 @@
 // Dengan strategi ini, update file JS langsung terasa tanpa perlu
 // unregister SW atau hard refresh.
 
-var CACHE_VERSION = 'zenot-static-v31'; // bump: ikon & manifest zenOt Pribadi
+var CACHE_VERSION = 'zenot-static-v32'; // bump: ikon & logo dipindah ke folder assets/
 var CACHE_CDN     = 'zenot-cdn-v1';
 
 // Hanya file statis yang boleh di-cache (tidak pernah berubah setelah deploy)
 var STATIC_ASSETS = [
-  './logo.png',
-  './icon-192.png',
-  './icon-512.png',
-  './gadag-icon.png',
+  './assets/img/logo.png',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/img/gadag-icon.png',
   './manifest.json',
   './manifest-pribadi.json',
-  './icon-pribadi-180.png',
-  './icon-pribadi-192.png',
-  './icon-pribadi-512.png',
+  './assets/icons/icon-pribadi-180.png',
+  './assets/icons/icon-pribadi-192.png',
+  './assets/icons/icon-pribadi-512.png',
 ];
 
 var CDN_ASSETS = [
@@ -52,7 +52,7 @@ var NO_CACHE_PATTERNS = ['index.html'];
 // 2. Copy hasilnya ke baris JS_CACHE di bawah.
 // 3. Upload sw.js → browser deteksi SW berubah → auto update tanpa Ctrl+Shift+R.
 // ─────────────────────────────────────────────────────────────
-var JS_CACHE = 'zenot-js-20261213-88b4a5664df1'; // Price List dipindah ke halaman Channel (harga manual per channel) — price-list.js dihapus
+var JS_CACHE = 'zenot-js-20261211-f81ed55fb1c0'; // Price List dipindah ke halaman Channel (harga manual per channel) — price-list.js dihapus
 
 // ─── SKIP WAITING ────────────────────────────────────────────
 self.addEventListener('message', function(e) {
@@ -210,8 +210,8 @@ self.addEventListener('push', function(e) {
   try { data = e.data ? e.data.json() : {}; } catch(err) {}
   e.waitUntil(self.registration.showNotification(data.title || 'zenOt', {
     body:    data.body  || '',
-    icon:    './icon-192.png',
-    badge:   './icon-192.png',
+    icon:    './assets/icons/icon-192.png',
+    badge:   './assets/icons/icon-192.png',
     tag:     data.tag   || 'zenot-push',
     vibrate: [200, 100, 200],
     data:    { url: data.url || './' }

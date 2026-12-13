@@ -1005,7 +1005,7 @@ document.getElementById('page-gadag').innerHTML = `
     <div style="margin-bottom:14px;padding-bottom:10px;border-bottom:2px dashed var(--gdg-ink,#262220)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <div style="display:flex;align-items:center;gap:8px">
-          <img src="gadag-icon.png" alt="" style="width:28px;height:28px;object-fit:contain;flex:none">
+          <img src="assets/img/gadag-icon.png" alt="" style="width:28px;height:28px;object-fit:contain;flex:none">
           <span class="modal-title" style="margin:0;border:none;padding:0;font-size:16px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--gdg-ink,#262220)" id="gdg-pend-modal-title">Catatan Pendapatan</span>
         </div>
         <button onclick="gdgClosePendapatanModal()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--gdg-ink2,#5c554d);line-height:1;padding:4px 8px">&#10005;</button>
@@ -1095,7 +1095,7 @@ setTimeout(() => { if (typeof rerenderUI === 'function') rerenderUI(document.get
       </div>
       <!-- Header -->
       <div style="display:flex;align-items:center;gap:10px;padding:0 16px 12px;flex:none;border-bottom:2px solid #262220">
-        <img src="gadag-icon.png" alt="" style="width:32px;height:32px;object-fit:contain;flex:none">
+        <img src="assets/img/gadag-icon.png" alt="" style="width:32px;height:32px;object-fit:contain;flex:none">
         <span style="font-size:17px;font-weight:800;letter-spacing:.04em;color:#262220;text-transform:uppercase">Pilih Produk</span>
         <button id="gdg-sku-picker-close-btn"
           style="margin-left:auto;background:none;border:none;font-size:22px;cursor:pointer;color:#262220;line-height:1;padding:4px 8px">&#10005;</button>
@@ -3065,7 +3065,7 @@ function gdgExportPendapatanPDF() {
   // Buka popup window baru berisi full HTML dokumen lalu print dari sana.
   // Pendekatan ini reliable di iOS Safari — berbeda dari visibility:hidden/visible
   // di halaman yang sama yang sering menghasilkan blank page di iPhone.
-  const iconUrl = new URL('gadag-icon.png', location.href).href;
+  const iconUrl = new URL('assets/img/gadag-icon.png', location.href).href;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
     <title>Catatan Pendapatan Gadag</title>
     <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
@@ -3150,7 +3150,7 @@ function gdgExportRiwayatPDF() {
   // Buka popup window baru berisi full HTML dokumen lalu print dari sana.
   // Pendekatan ini reliable di iOS Safari — visibility:hidden/visible di halaman
   // yang sama sering menghasilkan blank page di iPhone.
-  const iconUrl = new URL('gadag-icon.png', location.href).href;
+  const iconUrl = new URL('assets/img/gadag-icon.png', location.href).href;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
     <title>Riwayat Catatan Gadag</title>
     <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">

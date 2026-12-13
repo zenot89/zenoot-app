@@ -244,7 +244,7 @@ function gotoPage(page, btn) {
   // Logo skull Gadag di topbar — img-nya udah ada di index.html (display:none
   // default) tapi sebelum ini gapernah ada yang toggle jadi keliatan pas
   // halaman Gadag dibuka. Itu root cause kenapa logo gapernah nongol walau
-  // gadag-icon.png-nya udah ke-deploy.
+  // assets/img/gadag-icon.png-nya udah ke-deploy.
   var gadagImgEl = $id('topbar-gadag-img');
   if (gadagImgEl) gadagImgEl.style.display = (page === 'gadag') ? '' : 'none';
   document.body.dataset.page = page;
