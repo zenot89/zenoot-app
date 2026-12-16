@@ -377,9 +377,9 @@ document.getElementById('page-dashboard').innerHTML = `
             <div id="dash-boss-legend" class="dash-donut-legend"></div>
           </div>
           <div class="tbl-wrap"><table class="tbl">
-            <thead><tr><th>Supplier</th><th>Qty</th><th>Omset</th><th><span class="bs-hd-d">%</span><span class="bs-hd-m">Tren</span></th></tr></thead>
+            <thead><tr><th>Supplier</th><th>Qty</th><th>Omset</th><th class="bs-col-share">%</th><th>Tren</th></tr></thead>
             <tbody id="dash-boss-tbody">
-              <tr><td colspan="4" style="color:var(--ink3);font-style:italic">Memuat...</td></tr>
+              <tr><td colspan="5" style="color:var(--ink3);font-style:italic">Memuat...</td></tr>
             </tbody>
           </table></div>
           <div id="dash-boss-note" style="font-size:11px;color:var(--ink3);margin-top:6px"></div>
@@ -2019,7 +2019,7 @@ function _renderBoss(jpData, stokData, supNamaById, prev) {
 
   const tbody = document.getElementById('dash-boss-tbody');
   if (tbody) {
-    const EMPTY_ROW_BOSS = '<tr><td colspan="4" style="color:var(--ink4);text-align:center">—</td></tr>';
+    const EMPTY_ROW_BOSS = '<tr><td colspan="5" style="color:var(--ink4);text-align:center">—</td></tr>';
     if (!sorted.length) {
       const rows = Array(5).fill(EMPTY_ROW_BOSS);
       tbody.innerHTML = rows.join('');
@@ -2030,12 +2030,13 @@ function _renderBoss(jpData, stokData, supNamaById, prev) {
           '<td><b>'+boss+'</b></td>' +
           '<td>'+d.qty+'</td>' +
           '<td><b style="color:var(--ok)">'+_fmtRp(d.omset)+'</b></td>' +
-          '<td><div class="bs-share" style="display:flex;align-items:center;gap:4px">'+
+          '<td class="bs-col-share"><div style="display:flex;align-items:center;gap:4px">'+
             '<div style="width:40px;background:var(--cream4);height:5px;border-radius:2px;overflow:hidden;border:1px solid var(--ink4)">'+
               '<div style="width:'+pct+'%;height:100%;background:'+colors[i%colors.length]+'"></div>'+
             '</div>'+
             '<span style="font-size:11px;color:var(--ink3)">'+pct+'%</span>'+
-          '</div>'+_bossTren(d.omset, prevMap ? (prevMap[boss] ? prevMap[boss].omset : 0) : null)+'</td>' +
+          '</div></td>' +
+          '<td>'+_bossTren(d.omset, prevMap ? (prevMap[boss] ? prevMap[boss].omset : 0) : null)+'</td>' +
         '</tr>';
       });
       while (rows.length < 5) rows.push(EMPTY_ROW_BOSS);
