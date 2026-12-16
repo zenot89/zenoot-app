@@ -365,7 +365,16 @@ document.getElementById('page-dashboard').innerHTML = `
       <div class="db-swipe-slide">
         <div class="db-swipe-dot-label"><span class="db-dot"></span><span class="db-dot active"></span></div>
         <div class="card" style="margin:0">
-          <div class="card-title"><i class="ti ti-users"></i> Performa Supplier</div>
+          <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <span><i class="ti ti-users"></i> Performa Supplier</span>
+            <div style="position:relative;z-index:9100;font-weight:400" id="boss-wrap-periode">
+              <button class="btn btn-sm" onclick="bossTogglePeriode(event)"
+                style="display:inline-flex;align-items:center;gap:5px;font-size:12px;background:var(--cream2);color:var(--ink);border:2px solid var(--ink);min-height:30px">
+                <i class="ti ti-calendar"></i><span id="boss-lbl-periode">Bulan Ini</span><i class="ti ti-chevron-down" style="font-size:10px"></i>
+              </button>
+              <div id="boss-dd-periode" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:150px;background:var(--cream);border:2px solid var(--ink);border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.18)"></div>
+            </div>
+          </div>
           <div class="dash-donut-wrap" style="margin-bottom:10px">
             <div style="position:relative;width:150px;height:150px;flex-shrink:0"><canvas id="dash-chart-boss"></canvas></div>
             <div id="dash-boss-legend" class="dash-donut-legend"></div>
@@ -591,6 +600,9 @@ let _dashPeriod     = 30; // default 30 Hari Terakhir
 let _dashJPData     = [];
 let _trenchJPData   = []; // data khusus chart tren — TIDAK boleh dipakai card lain
 let _dashStokData   = [];
+let _bossPeriode    = 'bulan_ini';   // Performa Supplier: minggu_ini | minggu_lalu | bulan_ini | ld30 | bulan_lalu (tidak disimpan, tiap buka Dashboard kembali Bulan Ini)
+let _bossSupNama    = {};            // id hutang_supplier → nama, untuk _renderBoss
+let _bossLaluCache  = null;          // baris penjualan bulan lalu (di luar 30 hari yang sudah dimuat), diambil sekali saat dipilih
 let _dashChannelMap = {};
 let _dashChartPoints = []; // untuk tooltip hover
 
@@ -1795,6 +1807,73 @@ function _dashNormSku(s) {
   return (s || '').toUpperCase().replace(/[\s_]+/g, '_').replace(/__+/g, '_');
 }
 
+// ─── PERIODE PERFORMA SUPPLIER (16 Des 2026) ─────────────────
+// Minggu = Minggu–Sabtu (sama dengan Gadag). LD30H = 30 hari terakhir (sama dengan chart Tren). Periode kosong → tabel "—", tanpa fallback ke semua data.
+var _BOSS_PERIODE = [
+  { k: 'minggu_ini',  label: 'Minggu Ini' },
+  { k: 'minggu_lalu', label: 'Minggu Lalu' },
+  { k: 'bulan_ini',   label: 'Bulan Ini' },
+  { k: 'ld30',        label: 'LD30H' },
+  { k: 'bulan_lalu',  label: 'Bulan Lalu' }
+];
+
+function _bossRentang(k) {
+  var now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), dow = now.getDay();
+  var L = function(dt) { return _localDateStr(dt); };
+  if (k === 'minggu_ini')  return { a: L(new Date(y, m, d - dow)),      b: L(new Date(y, m, d - dow + 6)) };
+  if (k === 'minggu_lalu') return { a: L(new Date(y, m, d - dow - 7)),  b: L(new Date(y, m, d - dow - 1)) };
+  if (k === 'bulan_ini')   return { a: L(new Date(y, m, 1)),            b: L(new Date(y, m + 1, 0)) };
+  if (k === 'bulan_lalu')  return { a: L(new Date(y, m - 1, 1)),        b: L(new Date(y, m, 0)) };
+  return { a: _localDateOffset(30), b: L(now) };   // ld30
+}
+
+function _bossRows() {
+  var R = _bossRentang(_bossPeriode);
+  var sumber = _bossPeriode === 'bulan_lalu' ? (_bossLaluCache || []) : _dashJPData;
+  return sumber.filter(function(r) { var t = String(r.tanggal || '').slice(0, 10); return t >= R.a && t <= R.b; });
+}
+
+function bossRender() {
+  var lbl = document.getElementById('boss-lbl-periode');
+  var cur = _BOSS_PERIODE.filter(function(o) { return o.k === _bossPeriode; })[0];
+  if (lbl && cur) lbl.textContent = cur.label;
+  _renderBoss(_bossRows(), _dashStokData, _bossSupNama);
+}
+
+function bossTogglePeriode(e) {
+  if (e) e.stopPropagation();
+  var dd = document.getElementById('boss-dd-periode');
+  if (!dd) return;
+  if (dd.style.display === 'block') { dd.style.display = 'none'; return; }
+  dd.innerHTML = '';
+  _BOSS_PERIODE.forEach(function(o) {
+    var aktif = o.k === _bossPeriode, row = document.createElement('div');
+    row.style.cssText = 'padding:10px 14px;cursor:pointer;font-size:13px;border-bottom:1px dashed var(--ink4);touch-action:manipulation;-webkit-tap-highlight-color:transparent;' +
+      'background:' + (aktif ? 'var(--ink)' : 'var(--cream)') + ';color:' + (aktif ? 'var(--cream)' : 'inherit') + ';font-weight:' + (aktif ? '700' : '400');
+    row.textContent = o.label;
+    row.addEventListener('click', function(ev) { ev.stopPropagation(); bossPilihPeriode(o.k); });
+    dd.appendChild(row);
+  });
+  dd.style.display = 'block';
+}
+
+async function bossPilihPeriode(k) {
+  var dd = document.getElementById('boss-dd-periode');
+  if (dd) dd.style.display = 'none';
+  _bossPeriode = k;
+  if (k === 'bulan_lalu' && !_bossLaluCache) {
+    var R = _bossRentang('bulan_lalu');
+    try { _bossLaluCache = await dbGet('jurnal_penjualan', '&tanggal=gte.' + R.a + '&tanggal=lt.' + _tpAddDays(R.b, 1) + '&order=tanggal.desc'); }
+    catch (err) { console.warn('[dashboard] penjualan bulan lalu:', err); _bossLaluCache = []; }
+  }
+  bossRender();
+}
+
+document.addEventListener('click', function(e) {
+  var w = document.getElementById('boss-wrap-periode');
+  if (w && !w.contains(e.target)) { var d = document.getElementById('boss-dd-periode'); if (d) d.style.display = 'none'; }
+});
+
 // ─── BOSS CHART ──────────────────────────────────────────────
 // 17 Nov 2026: penjualan bertanda kirim_dropship + kirim_supplier_id (dikirim lewat supplier CADANGAN, bukan supplier utama SKU) dihitung ke
 // supplier tujuan itu; selain itu tetap ke supplier utama SKU (stok.boss). supNamaById = id hutang_supplier → nama.
@@ -1847,6 +1926,10 @@ function _renderBoss(jpData, stokData, supNamaById) {
   }
 
   const canvas = document.getElementById('dash-chart-boss');
+  if (canvas && (!sorted.length || totalOmset===0)) {
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    const lg = document.getElementById('dash-boss-legend'); if (lg) lg.innerHTML = '';
+  }
   if (!canvas || !sorted.length || totalOmset===0) return;
   const dpr = window.devicePixelRatio||1;
   const wrap = canvas.parentElement;
@@ -2949,12 +3032,11 @@ async function loadDashboard() {
 
     // ─ Render semua chart & widget
     const _jpForRender = jpBulan.length>0 ? jpBulan : _dashJPData;
-    const _stokForBoss = _dashStokData;
     setTimeout(() => {
       _trenchRenderChart();
       trenchUpdateBadge();
       _renderTopSku(_jpForRender);
-      _renderBoss(_jpForRender, _stokForBoss, _supNamaById);
+      _bossSupNama = _supNamaById; _bossPeriode = 'bulan_ini'; _bossLaluCache = null; bossRender();
       _renderChannel(_jpForRender);           // BARU
       _renderKatalog(_jpForRender, _dashStokData); // BARU
       // 12 Okt 2026: kartu Beban Operasional menampilkan SEMUA akun beban operasional (Kontrakan, WiFi, Listrik & Air, dst) walau belum
