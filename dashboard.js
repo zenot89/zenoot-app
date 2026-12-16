@@ -600,9 +600,9 @@ let _dashPeriod     = 30; // default 30 Hari Terakhir
 let _dashJPData     = [];
 let _trenchJPData   = []; // data khusus chart tren — TIDAK boleh dipakai card lain
 let _dashStokData   = [];
-let _bossPeriode    = 'bulan_ini';   // Performa Supplier: minggu_ini | minggu_lalu | bulan_ini | ld30 | bulan_lalu (tidak disimpan, tiap buka Dashboard kembali Bulan Ini)
+let _bossPeriode    = 'bulan_ini';   // Performa Supplier: minggu_ini | minggu_lalu | bulan_ini | ld30 | bulan:YYYY-MM (tidak disimpan, tiap buka Dashboard kembali Bulan Ini)
 let _bossSupNama    = {};            // id hutang_supplier → nama, untuk _renderBoss
-let _bossLaluCache  = null;          // baris penjualan bulan lalu (di luar 30 hari yang sudah dimuat), diambil sekali saat dipilih
+let _bossBulanCache = {};            // 'YYYY-MM' → baris penjualan bulan itu, diambil sekali saat bulan dipilih (Per Bulan)
 let _dashChannelMap = {};
 let _dashChartPoints = []; // untuk tooltip hover
 
@@ -1813,31 +1813,70 @@ var _BOSS_PERIODE = [
   { k: 'minggu_ini',  label: 'Minggu Ini' },
   { k: 'minggu_lalu', label: 'Minggu Lalu' },
   { k: 'bulan_ini',   label: 'Bulan Ini' },
-  { k: 'ld30',        label: 'LD30H' },
-  { k: 'bulan_lalu',  label: 'Bulan Lalu' }
+  { k: 'ld30',        label: 'LD30H' }
 ];
+var _BOSS_BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
 function _bossRentang(k) {
   var now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), dow = now.getDay();
   var L = function(dt) { return _localDateStr(dt); };
+  if (k.indexOf('bulan:') === 0) {
+    var q = k.slice(6).split('-'), by = +q[0], bm = +q[1] - 1;
+    return { a: L(new Date(by, bm, 1)), b: L(new Date(by, bm + 1, 0)) };
+  }
   if (k === 'minggu_ini')  return { a: L(new Date(y, m, d - dow)),      b: L(new Date(y, m, d - dow + 6)) };
   if (k === 'minggu_lalu') return { a: L(new Date(y, m, d - dow - 7)),  b: L(new Date(y, m, d - dow - 1)) };
   if (k === 'bulan_ini')   return { a: L(new Date(y, m, 1)),            b: L(new Date(y, m + 1, 0)) };
-  if (k === 'bulan_lalu')  return { a: L(new Date(y, m - 1, 1)),        b: L(new Date(y, m, 0)) };
   return { a: _localDateOffset(30), b: L(now) };   // ld30
+}
+
+function _bossLabel(k) {
+  if (k.indexOf('bulan:') === 0) { var q = k.slice(6).split('-'); return _BOSS_BLN[+q[1] - 1] + ' ' + q[0]; }
+  return _BOSS_PERIODE.filter(function(o) { return o.k === k; })[0].label;
 }
 
 function _bossRows() {
   var R = _bossRentang(_bossPeriode);
-  var sumber = _bossPeriode === 'bulan_lalu' ? (_bossLaluCache || []) : _dashJPData;
+  var sumber = _bossPeriode.indexOf('bulan:') === 0 ? (_bossBulanCache[_bossPeriode.slice(6)] || []) : _dashJPData;
   return sumber.filter(function(r) { var t = String(r.tanggal || '').slice(0, 10); return t >= R.a && t <= R.b; });
 }
 
 function bossRender() {
   var lbl = document.getElementById('boss-lbl-periode');
-  var cur = _BOSS_PERIODE.filter(function(o) { return o.k === _bossPeriode; })[0];
-  if (lbl && cur) lbl.textContent = cur.label;
+  if (lbl) lbl.textContent = _bossLabel(_bossPeriode);
   _renderBoss(_bossRows(), _dashStokData, _bossSupNama);
+}
+
+// Dropdown: daftar periode; "Per Bulan" membuka daftar 12 bulan terakhir (bulan ini s/d 11 bulan ke belakang)
+function _bossItem(dd, teks, aktif, onTap, tebal) {
+  var row = document.createElement('div');
+  row.style.cssText = 'padding:10px 14px;cursor:pointer;font-size:13px;border-bottom:1px dashed var(--ink4);touch-action:manipulation;-webkit-tap-highlight-color:transparent;' +
+    'background:' + (aktif ? 'var(--ink)' : 'var(--cream)') + ';color:' + (aktif ? 'var(--cream)' : 'inherit') + ';font-weight:' + ((aktif || tebal) ? '700' : '400');
+  row.textContent = teks;
+  row.addEventListener('click', function(ev) { ev.stopPropagation(); onTap(); });
+  dd.appendChild(row);
+}
+
+function _bossIsiDropdown(lihat) {
+  var dd = document.getElementById('boss-dd-periode');
+  if (!dd) return;
+  dd.innerHTML = '';
+  dd.style.maxHeight = '';
+  dd.style.overflowY = '';
+  if (lihat === 'bulan') {
+    dd.style.maxHeight = '260px'; dd.style.overflowY = 'auto';
+    _bossItem(dd, '‹ Kembali', false, function() { _bossIsiDropdown('list'); }, true);
+    var now = new Date();
+    for (var i = 0; i < 12; i++) {
+      (function(dt) {
+        var ym = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+        _bossItem(dd, _BOSS_BLN[dt.getMonth()] + ' ' + dt.getFullYear(), _bossPeriode === 'bulan:' + ym, function() { bossPilihPeriode('bulan:' + ym); });
+      })(new Date(now.getFullYear(), now.getMonth() - i, 1));
+    }
+    return;
+  }
+  _BOSS_PERIODE.forEach(function(o) { _bossItem(dd, o.label, o.k === _bossPeriode, function() { bossPilihPeriode(o.k); }); });
+  _bossItem(dd, 'Per Bulan ›', _bossPeriode.indexOf('bulan:') === 0, function() { _bossIsiDropdown('bulan'); });
 }
 
 function bossTogglePeriode(e) {
@@ -1845,15 +1884,7 @@ function bossTogglePeriode(e) {
   var dd = document.getElementById('boss-dd-periode');
   if (!dd) return;
   if (dd.style.display === 'block') { dd.style.display = 'none'; return; }
-  dd.innerHTML = '';
-  _BOSS_PERIODE.forEach(function(o) {
-    var aktif = o.k === _bossPeriode, row = document.createElement('div');
-    row.style.cssText = 'padding:10px 14px;cursor:pointer;font-size:13px;border-bottom:1px dashed var(--ink4);touch-action:manipulation;-webkit-tap-highlight-color:transparent;' +
-      'background:' + (aktif ? 'var(--ink)' : 'var(--cream)') + ';color:' + (aktif ? 'var(--cream)' : 'inherit') + ';font-weight:' + (aktif ? '700' : '400');
-    row.textContent = o.label;
-    row.addEventListener('click', function(ev) { ev.stopPropagation(); bossPilihPeriode(o.k); });
-    dd.appendChild(row);
-  });
+  _bossIsiDropdown('list');
   dd.style.display = 'block';
 }
 
@@ -1861,10 +1892,10 @@ async function bossPilihPeriode(k) {
   var dd = document.getElementById('boss-dd-periode');
   if (dd) dd.style.display = 'none';
   _bossPeriode = k;
-  if (k === 'bulan_lalu' && !_bossLaluCache) {
-    var R = _bossRentang('bulan_lalu');
-    try { _bossLaluCache = await dbGet('jurnal_penjualan', '&tanggal=gte.' + R.a + '&tanggal=lt.' + _tpAddDays(R.b, 1) + '&order=tanggal.desc'); }
-    catch (err) { console.warn('[dashboard] penjualan bulan lalu:', err); _bossLaluCache = []; }
+  if (k.indexOf('bulan:') === 0 && !_bossBulanCache[k.slice(6)]) {
+    var R = _bossRentang(k);
+    try { _bossBulanCache[k.slice(6)] = await dbGet('jurnal_penjualan', '&tanggal=gte.' + R.a + '&tanggal=lt.' + _tpAddDays(R.b, 1) + '&order=tanggal.desc'); }
+    catch (err) { console.warn('[dashboard] penjualan per bulan:', err); _bossBulanCache[k.slice(6)] = []; }
   }
   bossRender();
 }
@@ -3036,7 +3067,7 @@ async function loadDashboard() {
       _trenchRenderChart();
       trenchUpdateBadge();
       _renderTopSku(_jpForRender);
-      _bossSupNama = _supNamaById; _bossPeriode = 'bulan_ini'; _bossLaluCache = null; bossRender();
+      _bossSupNama = _supNamaById; _bossPeriode = 'bulan_ini'; _bossBulanCache = {}; bossRender();
       _renderChannel(_jpForRender);           // BARU
       _renderKatalog(_jpForRender, _dashStokData); // BARU
       // 12 Okt 2026: kartu Beban Operasional menampilkan SEMUA akun beban operasional (Kontrakan, WiFi, Listrik & Air, dst) walau belum
