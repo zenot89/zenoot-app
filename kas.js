@@ -138,6 +138,10 @@ document.getElementById('page-kas').innerHTML = `
     #kas-jurnal-tbl-wrap .kas-col-kredit { display:none !important; }
     #kas-jurnal-tbl-wrap .kas-col-portrait { display:table-cell !important; }
     #kas-jurnal-tbl-wrap table { min-width:unset; width:100%; }
+    /* HP portrait: turun satu tingkat font & rapatkan padding supaya tabel muat tanpa geser kiri-kanan */
+    #kas-jurnal-tbody td, #kas-jurnal-tbl-wrap .tbl th { padding-left:6px; padding-right:6px; }
+    #kas-jurnal-tbody td { font-size:13px; }
+    #kas-jurnal-tbody .akun-badge { font-size:15px; }
   }
   /* Default: kolom portrait tersembunyi di laptop/landscape */
   .kas-col-portrait { display:none; }
