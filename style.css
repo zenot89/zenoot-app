@@ -5897,3 +5897,13 @@ input[type="month"]::-webkit-calendar-picker-indicator {
 .stok-filter-sheet-search input{ font-size:16px; }   /* 16px: cegah iOS zoom otomatis saat fokus */
 .stok-sub-search input::placeholder, .stok-filter-sheet-search input::placeholder{ color:var(--ink3); }
 .stok-sub-empty{ padding:12px 14px; font-size:12px; color:var(--ink3); font-style:italic; }
+
+/* Performa Supplier — tren omset (▲▼). Laptop: bar + % share + tren. HP: hanya tren. */
+.bs-trend { font-size: 11px; font-weight: 700; margin-left: 6px; white-space: nowrap; }
+.bs-hd-m { display: none; }
+@media (max-width: 767px) {
+  #dash-boss-tbody .bs-share { display: none !important; }
+  .bs-hd-d { display: none; }
+  .bs-hd-m { display: inline; }
+  .bs-trend { margin-left: 0; font-size: 12px; }
+}

@@ -377,11 +377,12 @@ document.getElementById('page-dashboard').innerHTML = `
             <div id="dash-boss-legend" class="dash-donut-legend"></div>
           </div>
           <div class="tbl-wrap"><table class="tbl">
-            <thead><tr><th>Supplier</th><th>Qty</th><th>Omset</th><th>%</th></tr></thead>
+            <thead><tr><th>Supplier</th><th>Qty</th><th>Omset</th><th><span class="bs-hd-d">%</span><span class="bs-hd-m">Tren</span></th></tr></thead>
             <tbody id="dash-boss-tbody">
               <tr><td colspan="4" style="color:var(--ink3);font-style:italic">Memuat...</td></tr>
             </tbody>
           </table></div>
+          <div id="dash-boss-note" style="font-size:11px;color:var(--ink3);margin-top:6px"></div>
         </div>
       </div><!-- /slide 2 -->
     </div><!-- /db-swipe-track -->
@@ -599,7 +600,9 @@ let _trenchJPData   = []; // data khusus chart tren — TIDAK boleh dipakai card
 let _dashStokData   = [];
 let _bossPeriode    = 'bulan_ini';   // Performa Supplier: minggu_ini | minggu_lalu | bulan_ini | ld30 | bulan:YYYY-MM (tidak disimpan, tiap buka Dashboard kembali Bulan Ini)
 let _bossSupNama    = {};            // id hutang_supplier → nama, untuk _renderBoss
-let _bossBulanCache = {};            // 'YYYY-MM' → baris penjualan bulan itu, diambil sekali saat bulan dipilih (Per Bulan)
+let _bossRangeCache = {};            // 'a|b' → baris penjualan rentang itu (di luar 30 hari terakhir), diambil sekali lalu disimpan
+let _bossRenderSeq = 0;              // penanda render terbaru (hasil fetch lama dibuang)
+let _bsYear = new Date().getFullYear(); // tahun yang tampil di grid Per Bulan
 let _dashChannelMap = {};
 let _dashChartPoints = []; // untuk tooltip hover
 
@@ -1832,16 +1835,47 @@ function _bossLabel(k) {
   return _BOSS_PERIODE.filter(function(o) { return o.k === k; })[0].label;
 }
 
-function _bossRows() {
-  var R = _bossRentang(_bossPeriode);
-  var sumber = _bossPeriode.indexOf('bulan:') === 0 ? (_bossBulanCache[_bossPeriode.slice(6)] || []) : _dashJPData;
-  return sumber.filter(function(r) { var t = String(r.tanggal || '').slice(0, 10); return t >= R.a && t <= R.b; });
+// Baris penjualan satu rentang: dalam 30 hari terakhir ambil dari _dashJPData, selebihnya fetch (di-cache).
+async function _bossRowsRange(a, b) {
+  var inRange = function(r) { var t = String(r.tanggal || '').slice(0, 10); return t >= a && t <= b; };
+  if (a >= _localDateOffset(30)) return _dashJPData.filter(inRange);
+  var key = a + '|' + b;
+  if (!_bossRangeCache[key]) {
+    try { _bossRangeCache[key] = await dbGet('jurnal_penjualan', '&tanggal=gte.' + a + '&tanggal=lt.' + _tpAddDays(b, 1) + '&order=tanggal.desc'); }
+    catch (err) { console.warn('[dashboard] penjualan periode:', err); return null; }
+  }
+  return _bossRangeCache[key];
 }
 
-function bossRender() {
+// Rentang pembanding untuk tren: periode yang sedang berjalan dibandingkan dengan periode sebelumnya di jumlah hari yang sama.
+function _bossRentangPrev(k, R) {
+  var today = _localDateStr(new Date());
+  var bEf = R.b < today ? R.b : today;
+  var n = Math.round((new Date(bEf + 'T00:00:00') - new Date(R.a + 'T00:00:00')) / 86400000) + 1;
+  if (n < 1) return null;   // periode di masa depan: tidak ada pembanding
+  var a2, maxB;
+  if (k === 'bulan_ini' || k.indexOf('bulan:') === 0) {
+    var d = new Date(R.a + 'T00:00:00');
+    a2 = _localDateStr(new Date(d.getFullYear(), d.getMonth() - 1, 1));
+    maxB = _localDateStr(new Date(d.getFullYear(), d.getMonth(), 0));
+  } else {
+    var sh = k === 'ld30' ? n : 7;
+    a2 = _tpAddDays(R.a, -sh);
+    maxB = _tpAddDays(R.a, -1);
+  }
+  var b2 = _tpAddDays(a2, n - 1);
+  if (b2 > maxB) b2 = maxB;
+  return { a: a2, b: b2, n: n, bEf: bEf };
+}
+
+async function bossRender() {
+  var seq = ++_bossRenderSeq;
   var lbl = document.getElementById('boss-lbl-periode');
   if (lbl) lbl.textContent = _bossLabel(_bossPeriode);
-  _renderBoss(_bossRows(), _dashStokData, _bossSupNama);
+  var R = _bossRentang(_bossPeriode), P = _bossRentangPrev(_bossPeriode, R);
+  var hasil = await Promise.all([_bossRowsRange(R.a, R.b), P ? _bossRowsRange(P.a, P.b) : null]);
+  if (seq !== _bossRenderSeq) return;
+  _renderBoss(hasil[0] || [], _dashStokData, _bossSupNama, P ? { rows: hasil[1], a: P.a, b: P.b } : null);
 }
 
 // Pemilih periode = bottom-sheet ala komen Instagram (salinan pola rs-sheet di restock.js, id/class sendiri: bs-*). Dibuat lewat JS & ditempel ke <body>
@@ -1869,6 +1903,14 @@ function _bossEnsureSheet() {
     .bs-row.aktif { font-weight:700; }
     .bs-row.aktif i { color:var(--dash-blue); }
     .bs-row .bs-sub { color:var(--ink3); font-size:13px; font-weight:400; }
+    .bs-year { display:flex; align-items:center; justify-content:space-between; padding:14px 6px 10px; font-size:16px; font-weight:700; color:var(--ink); }
+    .bs-year button { width:36px; height:36px; border:none; background:var(--ovl-0_06); border-radius:50%; color:var(--ink3); font-size:16px; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
+    .bs-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding:4px 2px; }
+    .bs-bln { padding:16px 0; text-align:center; font-size:15px; border-radius:10px; background:var(--ovl-0_06); color:var(--ink); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; border:2px solid transparent; }
+    .bs-bln:active { background:var(--ovl-0_08); }
+    .bs-bln.depan { color:var(--ink4); }
+    .bs-bln.ini { border-color:var(--ovl-0_18); }
+    .bs-bln.aktif { background:var(--dash-blue); color:#fff; font-weight:700; border-color:var(--dash-blue); }
   `;
   document.head.appendChild(st);
   const ov = document.createElement('div');
@@ -1886,6 +1928,8 @@ function _bossEnsureSheet() {
   document.addEventListener('keydown', function(e) { if (e.key === 'Escape') bossSheetClose(); });
 }
 
+function _bsGantiTahun(d) { _bsYear += d; _bossSheetIsi('bulan'); }
+
 function _bossSheetIsi(lihat) {
   const list = document.getElementById('bs-list');
   document.getElementById('bs-back').style.display = lihat === 'bulan' ? 'flex' : 'none';
@@ -1894,12 +1938,15 @@ function _bossSheetIsi(lihat) {
     (aktif ? '<i class="ti ti-check"></i>' : (sub ? '<span class="bs-sub">' + sub + '</span>' : '')) + '</div>';
   let h = '';
   if (lihat === 'bulan') {
-    const now = new Date();
-    for (let i = 0; i < 12; i++) {
-      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const ym = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
-      h += baris(_BOSS_BLN[dt.getMonth()] + ' ' + dt.getFullYear(), _bossPeriode === 'bulan:' + ym, "bossPilihPeriode('bulan:" + ym + "')");
+    const now = new Date(), sk = now.getFullYear() * 12 + now.getMonth();
+    h += '<div class="bs-year"><button type="button" aria-label="Tahun sebelumnya" onclick="_bsGantiTahun(-1)"><i class="ti ti-chevrons-left"></i></button><span>' + _bsYear +
+      '</span><button type="button" aria-label="Tahun berikutnya" onclick="_bsGantiTahun(1)"><i class="ti ti-chevrons-right"></i></button></div><div class="bs-grid">';
+    for (let m = 0; m < 12; m++) {
+      const ym = _bsYear + '-' + String(m + 1).padStart(2, '0'), idx = _bsYear * 12 + m;
+      h += '<div class="bs-bln' + (_bossPeriode === 'bulan:' + ym ? ' aktif' : '') + (idx === sk ? ' ini' : '') + (idx > sk ? ' depan' : '') +
+        '" onclick="bossPilihPeriode(\'bulan:' + ym + '\')">' + _BOSS_BLN[m] + '</div>';
     }
+    h += '</div>';
   } else {
     _BOSS_PERIODE.forEach(o => { h += baris(o.label, o.k === _bossPeriode, "bossPilihPeriode('" + o.k + "')"); });
     const pb = _bossPeriode.indexOf('bulan:') === 0;
@@ -1911,6 +1958,7 @@ function _bossSheetIsi(lihat) {
 
 function bossSheetOpen() {
   _bossEnsureSheet();
+  _bsYear = _bossPeriode.indexOf('bulan:') === 0 ? +_bossPeriode.slice(6, 10) : new Date().getFullYear();
   _bossSheetIsi('list');
   document.getElementById('bs-overlay').classList.add('open');
   document.getElementById('bs-sheet').classList.add('open');
@@ -1921,21 +1969,28 @@ function bossSheetClose() {
   if (sh) sh.classList.remove('open');
 }
 
-async function bossPilihPeriode(k) {
+function bossPilihPeriode(k) {
   bossSheetClose();
   _bossPeriode = k;
-  if (k.indexOf('bulan:') === 0 && !_bossBulanCache[k.slice(6)]) {
-    var R = _bossRentang(k);
-    try { _bossBulanCache[k.slice(6)] = await dbGet('jurnal_penjualan', '&tanggal=gte.' + R.a + '&tanggal=lt.' + _tpAddDays(R.b, 1) + '&order=tanggal.desc'); }
-    catch (err) { console.warn('[dashboard] penjualan per bulan:', err); _bossBulanCache[k.slice(6)] = []; }
-  }
   bossRender();
+}
+
+function _bossTglPendek(ds) { return +ds.slice(8, 10) + ' ' + _BOSS_BLN[+ds.slice(5, 7) - 1]; }
+
+// Tren omset vs periode pembanding: ▲ naik / ▼ turun (%), ★ baru bila periode sebelumnya kosong. before === null → tren tidak ditampilkan.
+function _bossTren(now, before) {
+  if (before === null) return '';
+  const w = (c, t) => '<span class="bs-trend" style="color:' + c + '">' + t + '</span>';
+  if (before <= 0) return now > 0 ? w('var(--ink3)', '★ baru') : '';
+  const p = Math.round((now - before) / before * 100);
+  if (p === 0) return w('var(--ink3)', '▬ 0%');
+  return p > 0 ? w('var(--ok)', '▲ ' + p + '%') : w('var(--danger)', '▼ ' + Math.abs(p) + '%');
 }
 
 // ─── BOSS CHART ──────────────────────────────────────────────
 // 17 Nov 2026: penjualan bertanda kirim_dropship + kirim_supplier_id (dikirim lewat supplier CADANGAN, bukan supplier utama SKU) dihitung ke
 // supplier tujuan itu; selain itu tetap ke supplier utama SKU (stok.boss). supNamaById = id hutang_supplier → nama.
-function _renderBoss(jpData, stokData, supNamaById) {
+function _renderBoss(jpData, stokData, supNamaById, prev) {
   supNamaById = supNamaById || {};
   const skuBossMap = {}, skuBossMapNorm = {};
   stokData.forEach(r => {
@@ -1944,15 +1999,20 @@ function _renderBoss(jpData, stokData, supNamaById) {
       skuBossMapNorm[_dashNormSku(r.sku_variasi)] = r.boss;
     }
   });
-  const bossMap = {};
-  jpData.forEach(r => {
-    const skuU = (r.sku||'').toUpperCase();
-    const viaNama = (r.kirim_dropship === true && r.kirim_supplier_id) ? (supNamaById[r.kirim_supplier_id] || '') : '';
-    const boss = viaNama || skuBossMap[skuU] || skuBossMapNorm[_dashNormSku(skuU)] || 'Lainnya';
-    if (!bossMap[boss]) bossMap[boss] = {qty:0,omset:0};
-    bossMap[boss].qty   += (r.qty||0);
-    bossMap[boss].omset += (Number(r.total)||0);
-  });
+  const agg = rows => {
+    const m = {};
+    rows.forEach(r => {
+      const skuU = (r.sku||'').toUpperCase();
+      const viaNama = (r.kirim_dropship === true && r.kirim_supplier_id) ? (supNamaById[r.kirim_supplier_id] || '') : '';
+      const boss = viaNama || skuBossMap[skuU] || skuBossMapNorm[_dashNormSku(skuU)] || 'Lainnya';
+      if (!m[boss]) m[boss] = {qty:0,omset:0};
+      m[boss].qty   += (r.qty||0);
+      m[boss].omset += (Number(r.total)||0);
+    });
+    return m;
+  };
+  const bossMap = agg(jpData);
+  const prevMap = prev && prev.rows ? agg(prev.rows) : null;
   const sorted     = Object.entries(bossMap).sort((a,b)=>b[1].omset-a[1].omset);
   const totalOmset = sorted.reduce((s,[,d])=>s+d.omset, 0);
   const colors     = ['#2a6e3a','#2266cc','#c8a000','#b03020','#6b3fa0','#1a8a7a'];
@@ -1970,18 +2030,21 @@ function _renderBoss(jpData, stokData, supNamaById) {
           '<td><b>'+boss+'</b></td>' +
           '<td>'+d.qty+'</td>' +
           '<td><b style="color:var(--ok)">'+_fmtRp(d.omset)+'</b></td>' +
-          '<td><div style="display:flex;align-items:center;gap:4px">'+
+          '<td><div class="bs-share" style="display:flex;align-items:center;gap:4px">'+
             '<div style="width:40px;background:var(--cream4);height:5px;border-radius:2px;overflow:hidden;border:1px solid var(--ink4)">'+
               '<div style="width:'+pct+'%;height:100%;background:'+colors[i%colors.length]+'"></div>'+
             '</div>'+
             '<span style="font-size:11px;color:var(--ink3)">'+pct+'%</span>'+
-          '</div></td>' +
+          '</div>'+_bossTren(d.omset, prevMap ? (prevMap[boss] ? prevMap[boss].omset : 0) : null)+'</td>' +
         '</tr>';
       });
       while (rows.length < 5) rows.push(EMPTY_ROW_BOSS);
       tbody.innerHTML = rows.join('');
     }
   }
+
+  const note = document.getElementById('dash-boss-note');
+  if (note) note.textContent = (prevMap && sorted.length) ? 'Tren omset vs ' + _bossTglPendek(prev.a) + (prev.b !== prev.a ? ' – ' + _bossTglPendek(prev.b) : '') : '';
 
   const canvas = document.getElementById('dash-chart-boss');
   if (canvas && (!sorted.length || totalOmset===0)) {
@@ -3094,7 +3157,7 @@ async function loadDashboard() {
       _trenchRenderChart();
       trenchUpdateBadge();
       _renderTopSku(_jpForRender);
-      _bossSupNama = _supNamaById; _bossPeriode = 'bulan_ini'; _bossBulanCache = {}; bossRender();
+      _bossSupNama = _supNamaById; _bossPeriode = 'bulan_ini'; _bossRangeCache = {}; bossRender();
       _renderChannel(_jpForRender);           // BARU
       _renderKatalog(_jpForRender, _dashStokData); // BARU
       // 12 Okt 2026: kartu Beban Operasional menampilkan SEMUA akun beban operasional (Kontrakan, WiFi, Listrik & Air, dst) walau belum
