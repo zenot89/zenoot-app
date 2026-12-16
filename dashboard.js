@@ -367,13 +367,10 @@ document.getElementById('page-dashboard').innerHTML = `
         <div class="card" style="margin:0">
           <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
             <span><i class="ti ti-users"></i> Performa Supplier</span>
-            <div style="position:relative;z-index:9100;font-weight:400" id="boss-wrap-periode">
-              <button class="btn btn-sm" onclick="bossTogglePeriode(event)"
-                style="display:inline-flex;align-items:center;gap:5px;font-size:12px;background:var(--cream2);color:var(--ink);border:2px solid var(--ink);min-height:30px">
-                <i class="ti ti-calendar"></i><span id="boss-lbl-periode">Bulan Ini</span><i class="ti ti-chevron-down" style="font-size:10px"></i>
-              </button>
-              <div id="boss-dd-periode" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:150px;background:var(--cream);border:2px solid var(--ink);border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.18)"></div>
-            </div>
+            <button class="btn btn-sm" onclick="bossSheetOpen()"
+              style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:400;background:var(--cream2);color:var(--ink);border:2px solid var(--ink);min-height:30px">
+              <i class="ti ti-calendar"></i><span id="boss-lbl-periode">Bulan Ini</span><i class="ti ti-chevron-down" style="font-size:10px"></i>
+            </button>
           </div>
           <div class="dash-donut-wrap" style="margin-bottom:10px">
             <div style="position:relative;width:150px;height:150px;flex-shrink:0"><canvas id="dash-chart-boss"></canvas></div>
@@ -1847,50 +1844,85 @@ function bossRender() {
   _renderBoss(_bossRows(), _dashStokData, _bossSupNama);
 }
 
-// Dropdown: daftar periode; "Per Bulan" membuka daftar 12 bulan terakhir (bulan ini s/d 11 bulan ke belakang)
-function _bossItem(dd, teks, aktif, onTap, tebal) {
-  var row = document.createElement('div');
-  row.style.cssText = 'padding:10px 14px;cursor:pointer;font-size:13px;border-bottom:1px dashed var(--ink4);touch-action:manipulation;-webkit-tap-highlight-color:transparent;' +
-    'background:' + (aktif ? 'var(--ink)' : 'var(--cream)') + ';color:' + (aktif ? 'var(--cream)' : 'inherit') + ';font-weight:' + ((aktif || tebal) ? '700' : '400');
-  row.textContent = teks;
-  row.addEventListener('click', function(ev) { ev.stopPropagation(); onTap(); });
-  dd.appendChild(row);
+// Pemilih periode = bottom-sheet ala komen Instagram (salinan pola rs-sheet di restock.js, id/class sendiri: bs-*). Dibuat lewat JS & ditempel ke <body>
+// (position:fixed → tidak terpotong kartu/slide). Daftar periode; "Per Bulan" membuka daftar 12 bulan terakhir di sheet yang sama (tinggi tetap).
+function _bossEnsureSheet() {
+  if (document.getElementById('bs-sheet')) return;
+  const st = document.createElement('style');
+  st.id = 'bs-sheet-style';
+  st.textContent = `
+    #bs-overlay { display:none; position:fixed; inset:0; z-index:9300; touch-action:none; background:rgba(0,0,0,.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
+    #bs-overlay.open { display:block; }
+    #bs-sheet { position:fixed; left:0; right:0; bottom:0; margin:0 auto; max-width:480px; z-index:9301; background:var(--cream2); border-radius:20px 20px 0 0;
+      transform:translateY(100%); transition:transform .28s cubic-bezier(.4,0,.2,1); padding-bottom:env(safe-area-inset-bottom,16px);
+      height:min(62vh,520px); display:none; flex-direction:column; overflow:hidden; }
+    #bs-sheet.open { display:flex; transform:translateY(0); }
+    #bs-close { position:absolute; top:10px; right:10px; width:32px; height:32px; border:none; background:var(--ovl-0_06); border-radius:50%;
+      display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--ink3); font-size:16px; z-index:2; padding:0; }
+    #bs-back { position:absolute; top:10px; left:10px; width:32px; height:32px; border:none; background:var(--ovl-0_06); border-radius:50%;
+      display:none; align-items:center; justify-content:center; cursor:pointer; color:var(--ink3); font-size:16px; z-index:2; padding:0; }
+    .bs-handle { width:40px; height:4px; background:var(--ovl-0_18); border-radius:2px; margin:12px auto 4px; flex:none; }
+    .bs-title { text-align:center; font-size:16px; font-weight:700; color:var(--ink); padding:8px 52px 10px; flex:none; border-bottom:1px solid var(--ovl-0_06); }
+    #bs-list { flex:1 1 0; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:4px 12px 12px; }
+    .bs-row { display:flex; align-items:center; justify-content:space-between; padding:15px 6px; border-bottom:1px solid var(--ovl-0_04); font-size:15px; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; color:var(--ink); }
+    .bs-row:active { background:var(--ovl-0_08); }
+    .bs-row.aktif { font-weight:700; }
+    .bs-row.aktif i { color:var(--dash-blue); }
+    .bs-row .bs-sub { color:var(--ink3); font-size:13px; font-weight:400; }
+  `;
+  document.head.appendChild(st);
+  const ov = document.createElement('div');
+  ov.id = 'bs-overlay';
+  ov.onclick = bossSheetClose;
+  const sh = document.createElement('div');
+  sh.id = 'bs-sheet';
+  sh.innerHTML = '<button type="button" id="bs-back" aria-label="Kembali"><i class="ti ti-chevron-left"></i></button>' +
+    '<button type="button" id="bs-close" aria-label="Tutup"><i class="ti ti-x"></i></button>' +
+    '<div class="bs-handle"></div><div class="bs-title" id="bs-title"></div><div id="bs-list"></div>';
+  document.body.appendChild(ov);
+  document.body.appendChild(sh);
+  document.getElementById('bs-close').onclick = bossSheetClose;
+  document.getElementById('bs-back').onclick = function() { _bossSheetIsi('list'); };
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape') bossSheetClose(); });
 }
 
-function _bossIsiDropdown(lihat) {
-  var dd = document.getElementById('boss-dd-periode');
-  if (!dd) return;
-  dd.innerHTML = '';
-  dd.style.maxHeight = '';
-  dd.style.overflowY = '';
+function _bossSheetIsi(lihat) {
+  const list = document.getElementById('bs-list');
+  document.getElementById('bs-back').style.display = lihat === 'bulan' ? 'flex' : 'none';
+  document.getElementById('bs-title').textContent = lihat === 'bulan' ? 'Pilih Bulan' : 'Periode Performa Supplier';
+  const baris = (teks, aktif, aksi, sub) => '<div class="bs-row' + (aktif ? ' aktif' : '') + '" onclick="' + aksi + '"><span>' + teks + '</span>' +
+    (aktif ? '<i class="ti ti-check"></i>' : (sub ? '<span class="bs-sub">' + sub + '</span>' : '')) + '</div>';
+  let h = '';
   if (lihat === 'bulan') {
-    dd.style.maxHeight = '260px'; dd.style.overflowY = 'auto';
-    _bossItem(dd, '‹ Kembali', false, function() { _bossIsiDropdown('list'); }, true);
-    var now = new Date();
-    for (var i = 0; i < 12; i++) {
-      (function(dt) {
-        var ym = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
-        _bossItem(dd, _BOSS_BLN[dt.getMonth()] + ' ' + dt.getFullYear(), _bossPeriode === 'bulan:' + ym, function() { bossPilihPeriode('bulan:' + ym); });
-      })(new Date(now.getFullYear(), now.getMonth() - i, 1));
+    const now = new Date();
+    for (let i = 0; i < 12; i++) {
+      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+      h += baris(_BOSS_BLN[dt.getMonth()] + ' ' + dt.getFullYear(), _bossPeriode === 'bulan:' + ym, "bossPilihPeriode('bulan:" + ym + "')");
     }
-    return;
+  } else {
+    _BOSS_PERIODE.forEach(o => { h += baris(o.label, o.k === _bossPeriode, "bossPilihPeriode('" + o.k + "')"); });
+    const pb = _bossPeriode.indexOf('bulan:') === 0;
+    h += '<div class="bs-row' + (pb ? ' aktif' : '') + '" onclick="_bossSheetIsi(\'bulan\')"><span>Per Bulan</span><span class="bs-sub">' + (pb ? _bossLabel(_bossPeriode) + ' ' : '') + '<i class="ti ti-chevron-right"></i></span></div>';
   }
-  _BOSS_PERIODE.forEach(function(o) { _bossItem(dd, o.label, o.k === _bossPeriode, function() { bossPilihPeriode(o.k); }); });
-  _bossItem(dd, 'Per Bulan ›', _bossPeriode.indexOf('bulan:') === 0, function() { _bossIsiDropdown('bulan'); });
+  list.innerHTML = h;
+  list.scrollTop = 0;
 }
 
-function bossTogglePeriode(e) {
-  if (e) e.stopPropagation();
-  var dd = document.getElementById('boss-dd-periode');
-  if (!dd) return;
-  if (dd.style.display === 'block') { dd.style.display = 'none'; return; }
-  _bossIsiDropdown('list');
-  dd.style.display = 'block';
+function bossSheetOpen() {
+  _bossEnsureSheet();
+  _bossSheetIsi('list');
+  document.getElementById('bs-overlay').classList.add('open');
+  document.getElementById('bs-sheet').classList.add('open');
+}
+function bossSheetClose() {
+  const ov = document.getElementById('bs-overlay'), sh = document.getElementById('bs-sheet');
+  if (ov) ov.classList.remove('open');
+  if (sh) sh.classList.remove('open');
 }
 
 async function bossPilihPeriode(k) {
-  var dd = document.getElementById('boss-dd-periode');
-  if (dd) dd.style.display = 'none';
+  bossSheetClose();
   _bossPeriode = k;
   if (k.indexOf('bulan:') === 0 && !_bossBulanCache[k.slice(6)]) {
     var R = _bossRentang(k);
@@ -1899,11 +1931,6 @@ async function bossPilihPeriode(k) {
   }
   bossRender();
 }
-
-document.addEventListener('click', function(e) {
-  var w = document.getElementById('boss-wrap-periode');
-  if (w && !w.contains(e.target)) { var d = document.getElementById('boss-dd-periode'); if (d) d.style.display = 'none'; }
-});
 
 // ─── BOSS CHART ──────────────────────────────────────────────
 // 17 Nov 2026: penjualan bertanda kirim_dropship + kirim_supplier_id (dikirim lewat supplier CADANGAN, bukan supplier utama SKU) dihitung ke
