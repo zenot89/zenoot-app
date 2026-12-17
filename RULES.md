@@ -145,6 +145,8 @@ Ada 3 repo GitHub terpisah, jangan sampai file ketuker:
 
 - **Jurnal Cash/Pribadi di HP portrait (16 Des 2026, kas.js)**: tabel harus muat tanpa geser kiri-kanan. Font sel 13px, nama akun 15px, padding kiri-kanan sel 6px (hanya di blok `@media(max-width:600px) and (orientation:portrait)`; laptop tidak berubah). Kalau kolom bertambah dan mulai bisa digeser lagi, turunkan satu tingkat lagi, jangan tambah overflow.
 
+- **Re Stock bebas (17 Des 2026, hutang-supplier.js)**: (1) kolom Qty di tabel Re Stock = input bebas per pcs (angka rekomendasi/kelipatan supplier hanya nilai awal), Nilai = `harga_pcs × qty` ikut berubah. (2) Tombol **+ PO** membuka picker semua SKU produk non-arsip (bukan cuma rekomendasi); SKU manual masuk daftar dengan qty 1, ada tanda × untuk menghapus, dan tetap ada saat Re Stock dimuat ulang. (3) "Barang Diterima" memperingatkan item yang belum ter-link ke Kelola Produk (stok TIDAK bertambah otomatis), tidak lagi gagal diam-diam. Harga Master Barang tetap per lusin ÷ 12 (tidak diubah).
+
 ## Belum kelar / open issue
 
 - Sistem Re-Stock ada 2 versi gak sinkron: restock.js (baca produk.boss langsung, semua supplier) vs hutang-supplier.js tab Re Stock (filter Reseller/PO doang, prioritas link hutang_barang). SKU sama bisa beda status/boss di 2 tempat. User minta di-skip dulu, dipikirin ulang arahnya (satuin sistem / bikin gate keliatan di UI).
