@@ -180,7 +180,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
     .hs-donut span { position:relative; z-index:1; font-size:9px; font-weight:800; color:var(--ink); }
 
     /* ── List bon ── */
-    #hs-bon-list { display:flex; flex-direction:column; gap:8px; }
+    #hs-bon-list, #hs-po-list { display:flex; flex-direction:column; gap:8px; }
     /* 4 Okt 2026: scrollbar HANYA di area data (daftar kartu bon). Dulu seluruh panel Bon (#hs-panel-bon)
        yang scroll (overflow-y:auto dari .hs-panel.active), jadi garis scrollbar ikut membentang di
        bagian atas (switcher supplier, tombol, Cek Sinkron, pemisah). Sekarang bagian atas diam di
@@ -188,6 +188,9 @@ document.getElementById('page-hutang-supplier').innerHTML = `
     #hs-panel-bon.active { overflow-y:hidden; }
     #hs-panel-bon > *:not(#hs-bon-list) { flex:none; }
     #hs-panel-bon > #hs-bon-list { flex:1 1 0; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-right:2px; }
+    #hs-panel-po.active { overflow-y:hidden; }
+    #hs-panel-po > *:not(#hs-po-list) { flex:none; }
+    #hs-panel-po > #hs-po-list { flex:1 1 0; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-right:2px; }
     /* 4 Okt 2026: nama hari setelah nama supplier di kartu bon (sebelum ikon ?) */
     .hs-bon-hari { flex:none; font-size:12px; font-weight:600; color:var(--ink3); white-space:nowrap; }
     .hs-bon-card { display:flex; align-items:center; gap:12px; background:var(--cream2); border:1px solid var(--ink4); border-radius:12px; padding:12px 14px; cursor:pointer; }
@@ -483,6 +486,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
       <button id="hs-menu-item-overview" class="hs-tab-btn active" onclick="hsSwitchView('overview')">Overview</button>
       <button id="hs-menu-item-restock" class="hs-tab-btn" onclick="hsSwitchView('restock')">Re Stock</button>
       <button id="hs-menu-item-bon" class="hs-tab-btn" onclick="hsSwitchView('bon')">Bon</button>
+      <button id="hs-menu-item-po" class="hs-tab-btn" onclick="hsSwitchView('po')">PO</button>
       <button id="hs-menu-item-pembayaran" class="hs-tab-btn" onclick="hsSwitchView('pembayaran')">Riwayat Bayar</button>
       <button id="hs-menu-item-master" class="hs-tab-btn" onclick="hsSwitchView('master')">Master Barang</button>
       <!-- 15 Sep 2026: tab "Kelola Supplier" DIHAPUS dari sini — pindah total
@@ -493,6 +497,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
       <span class="hs-page-dot active" onclick="hsSwitchView('overview')"></span>
       <span class="hs-page-dot" onclick="hsSwitchView('restock')"></span>
       <span class="hs-page-dot" onclick="hsSwitchView('bon')"></span>
+      <span class="hs-page-dot" onclick="hsSwitchView('po')"></span>
       <span class="hs-page-dot" onclick="hsSwitchView('pembayaran')"></span>
       <span class="hs-page-dot" onclick="hsSwitchView('master')"></span>
     </div>
@@ -567,6 +572,12 @@ document.getElementById('page-hutang-supplier').innerHTML = `
       <div id="hs-ds-banner"></div>
       <div class="hs-divider"></div>
       <div id="hs-bon-list"></div>
+    </div>
+
+    <div id="hs-panel-po" class="hs-panel">
+      <div class="hs-toolbar" id="hs-po-filter" style="margin-bottom:8px;justify-content:flex-start"></div>
+      <div class="hs-divider"></div>
+      <div id="hs-po-list"></div>
     </div>
 
     <div id="hs-panel-pembayaran" class="hs-panel">
@@ -1037,7 +1048,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
 `;
 
 // ─── STATE ──────────────────────────────────────────────────────
-var _hsView            = 'overview';   // 'overview' | 'bon' | 'pembayaran' | 'master'
+var _hsView            = 'overview';   // 'overview' | 'restock' | 'bon' | 'po' | 'pembayaran' | 'master'
 var _hsSupplierList     = [];     // [{id, nama, kontak, jenis: 'dropship'|'reseller'}]
 var _hsBonList          = [];     // [{id, supplier_id, tanggal, no_nota, total, status, catatan, ...}]
 var _hsPembayaranAll    = [];     // semua hutang_pembayaran
@@ -1432,38 +1443,70 @@ async function hsRestockTab(t) {
   if (po) hsRenderPoList();
 }
 
-// ── PO BERJALAN: bon P.O yang belum selesai (barang belum diterima atau belum lunas) + progresnya, di bawah Daftar PO. ──
-var _hsPoQtyCache = {};   // bon_id → total pcs
-async function hsRenderPoBerjalan() {
-  var host = document.getElementById('hs-po-berjalan');
+// ── TAB PO (18 Des 2026): semua bon yang berasal dari PO (hutang_bon.dari_po = true) + tracking Dipesan → Diterima → Lunas. ──
+// Berjalan = barang belum diterima ATAU belum lunas; Selesai = sudah diterima dan lunas (bon lunas disembunyikan di tab Bon, riwayat PO tetap di sini).
+var _hsPoQtyCache = {};   // bon_id → {pesan, terima} dalam pcs; dibuang saat bon disimpan / barang ditandai diterima
+var _hsPoFilter = 'jalan';   // 'jalan' | 'selesai' | 'semua'
+function hsPoFilterSet(f) { _hsPoFilter = f; hsRenderPoTab(); }
+function _hsPoLunas(b) { return b.status === 'lunas' || _hsSisaBon(b).sisa <= 0; }
+function _hsPoSelesai(b) { return !b.is_po && _hsPoLunas(b); }
+async function hsRenderPoTab() {
+  var host = document.getElementById('hs-po-list');
   if (!host) return;
-  var list = _hsBonList.filter(function(b) { return (b.mode_beli === 'po' || b.is_po) && (b.is_po || b.status !== 'lunas'); })
+  var semua = _hsBonList.filter(function(b) { return b.dari_po; })
     .sort(function(a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)); });
-  var judul = '<div style="font-size:12px;font-weight:700;color:var(--ink3);margin:20px 0 8px">PO Berjalan (' + list.length + ')</div>';
-  if (!list.length) { host.innerHTML = judul + '<div style="font-size:12px;color:var(--ink3)">Belum ada PO berjalan.</div>'; return; }
+  var nSelesai = semua.filter(_hsPoSelesai).length;
+  var nJalan = semua.length - nSelesai;
+  var bar = document.getElementById('hs-po-filter');
+  if (bar) bar.innerHTML = [['jalan', 'Berjalan', nJalan], ['selesai', 'Selesai', nSelesai], ['semua', 'Semua', semua.length]].map(function(f) {
+    return '<button class="btn btn-sm' + (_hsPoFilter === f[0] ? ' btn-primary' : '') + '" onclick="hsPoFilterSet(\'' + f[0] + '\')">' + f[1] + ' (' + f[2] + ')</button>';
+  }).join('');
+  var list = _hsPoFilter === 'semua' ? semua : semua.filter(function(b) { return (_hsPoFilter === 'selesai') === _hsPoSelesai(b); });
+  if (!list.length) {
+    host.innerHTML = '<div class="hs-empty" style="padding:24px 0">' + (semua.length ? 'Tidak ada PO di filter ini.' : 'Belum ada PO. PO yang dibuat dari tab Re Stock (Buat Bon) akan tampil di sini beserta tracking-nya.') + '</div>';
+    return;
+  }
   var perlu = list.filter(function(b) { return _hsPoQtyCache[b.id] === undefined; }).map(function(b) { return b.id; });
-  host.innerHTML = judul + list.map(function(b) {
+  host.innerHTML = list.map(function(b) {
     var sup = _hsSupplierList.find(function(x) { return x.id === b.supplier_id; });
     var st = _hsSisaBon(b);
     var pct = b.total > 0 ? Math.max(0, Math.min(100, Math.round(st.bayar / b.total * 100))) : 0;
     var diterima = !b.is_po;
-    var qty = _hsPoQtyCache[b.id];
+    var lunas = _hsPoLunas(b);
+    var q = _hsPoQtyCache[b.id];
+    var sebagian = !!(q && diterima && q.terima < q.pesan);
+    var badgeCls = 'hs-badge-po', badgeTxt = 'Menunggu barang';
+    if (diterima) {
+      if (lunas) { badgeCls = 'hs-badge-lunas'; badgeTxt = 'Selesai'; }
+      else { badgeCls = 'hs-badge-cicil'; badgeTxt = sebagian ? 'Diterima sebagian' : 'Diterima'; }
+    }
     var warna = st.sisa <= 0 ? 'var(--ok)' : (st.bayar > 0 ? 'var(--warn)' : 'var(--info)');
+    var qtyTxt = q === undefined ? '… pcs' : (diterima ? q.terima + '/' + q.pesan + ' pcs' : q.pesan + ' pcs');
+    var lead = '';
+    if (diterima && b.tgl_diterima) {
+      var hari = Math.round((new Date(b.tgl_diterima) - new Date(b.tanggal)) / 86400000);
+      if (hari >= 0) lead = ' · ' + hari + ' hari';
+    }
     return '<div class="hs-bon-card" onclick="hsOpenDetailBon(' + b.id + ')">' +
       '<div class="hs-donut" style="--pct:' + pct + ';--donut-color:' + warna + '"><span>' + pct + '%</span></div>' +
       '<div class="hs-bon-main">' +
-        '<div class="hs-bon-top"><div class="hs-bon-nama-wrap"><div class="hs-bon-nama">' + _hsEsc(sup ? sup.nama : '—') + '</div>' + (_hsNamaHari(b.tanggal) ? '<span class="hs-bon-hari">' + _hsNamaHari(b.tanggal) + '</span>' : '') + '</div></div>' +
-        '<div class="hs-bon-sub">' + _hsFmtTgl(b.tanggal) + ' · ' + (qty === undefined ? '… pcs' : qty + ' pcs') + ' · Total ' + fmtRpFull(b.total) + '</div>' +
-        '<div class="hs-bon-sub" style="margin-top:2px">Dipesan ✓ → Barang ' + (diterima ? '✓ diterima' + (b.tgl_diterima ? ' ' + _hsFmtTgl(b.tgl_diterima) : '') : '⏳ belum diterima') + ' → ' + (st.sisa <= 0 ? 'Lunas ✓' : 'Sisa ' + fmtRpFull(st.sisa)) + '</div>' +
+        '<div class="hs-bon-top"><div class="hs-bon-nama-wrap"><div class="hs-bon-nama">' + _hsEsc(sup ? sup.nama : '—') + '</div>' + (_hsNamaHari(b.tanggal) ? '<span class="hs-bon-hari">' + _hsNamaHari(b.tanggal) + '</span>' : '') + '</div><div class="hs-bon-badge ' + badgeCls + '">' + badgeTxt + '</div></div>' +
+        '<div class="hs-bon-sub">' + _hsFmtTgl(b.tanggal) + _hsBonNotaLabel(b) + ' · ' + qtyTxt + ' · Total ' + fmtRpFull(b.total) + '</div>' +
+        '<div class="hs-bon-sub" style="margin-top:2px">Dipesan ✓ → Barang ' + (diterima ? '✓ diterima' + (b.tgl_diterima ? ' ' + _hsFmtTgl(b.tgl_diterima) + lead : '') : '⏳ belum diterima') + ' → ' + (lunas ? 'Lunas ✓' : 'Sisa ' + fmtRpFull(st.sisa)) + '</div>' +
       '</div></div>';
   }).join('');
   if (perlu.length) {
     try {
-      var items = await dbGet('hutang_bon_item', '&bon_id=in.(' + perlu.join(',') + ')&select=bon_id,qty,satuan');
-      perlu.forEach(function(id) { _hsPoQtyCache[id] = 0; });
-      (items || []).forEach(function(it) { _hsPoQtyCache[it.bon_id] += it.satuan === 'lusin' ? (it.qty || 0) * 12 : (it.qty || 0); });
-      hsRenderPoBerjalan();
-    } catch (e) { console.warn('[hutang] qty PO berjalan:', e); }
+      var items = await dbGet('hutang_bon_item', '&bon_id=in.(' + perlu.join(',') + ')&select=bon_id,qty,qty_diterima,satuan');
+      perlu.forEach(function(id) { _hsPoQtyCache[id] = { pesan: 0, terima: 0 }; });
+      (items || []).forEach(function(it) {
+        var k = it.satuan === 'lusin' ? 12 : 1, c = _hsPoQtyCache[it.bon_id];
+        if (!c) return;
+        c.pesan += (it.qty || 0) * k;
+        c.terima += (it.qty_diterima != null ? it.qty_diterima : (it.qty || 0)) * k;
+      });
+      hsRenderPoTab();
+    } catch (e) { console.warn('[hutang] qty tab PO:', e); }
   }
 }
 
@@ -1506,8 +1549,7 @@ function hsRenderPoList() {
   var host = document.getElementById('hs-rs-po');
   if (!host) return;
   if (!_hsPoList.length) {
-    host.innerHTML = '<div class="hs-empty" style="padding:24px 0">Belum ada PO. Centang barang di tab Saran, atau tekan + PO untuk memilih SKU sendiri.</div><div id="hs-po-berjalan"></div>';
-    hsRenderPoBerjalan();
+    host.innerHTML = '<div class="hs-empty" style="padding:24px 0">Belum ada PO. Centang barang di tab Saran, atau tekan + PO untuk memilih SKU sendiri.</div>';
     return;
   }
   var grup = {}, urut = [];
@@ -1529,10 +1571,9 @@ function hsRenderPoList() {
     });
   });
   h += '<tr><td colspan="2" style="font-weight:700">Total semua PO</td><td class="hs-table-num" style="font-weight:700" id="hs-po-grand-qty"></td><td class="hs-table-num" style="font-weight:700" id="hs-po-grand"></td><td></td></tr></tbody></table></div>' +
-    '<div style="font-size:11px;color:var(--ink3);margin-top:6px">* Harga dari HPP internal — belum di-link ke Master Barang.</div><div id="hs-po-berjalan"></div>';
+    '<div style="font-size:11px;color:var(--ink3);margin-top:6px">* Harga dari HPP internal — belum di-link ke Master Barang.</div>';
   host.innerHTML = h;
   _hsPoTotals();
-  hsRenderPoBerjalan();
 }
 
 // + PO: tambah SKU apa pun dari produk ke daftar Re Stock (di luar rekomendasi), qty awal 1 dan bebas diubah.
@@ -1755,11 +1796,12 @@ var _HS_VIEW_LABEL = {
   overview:   { label: 'Overview',        icon: 'ti-chart-donut' },
   restock:    { label: 'Re Stock',        icon: 'ti-shopping-cart-plus' },
   bon:        { label: 'Jurnal Re-Stock', icon: 'ti-receipt' },
+  po:         { label: 'Tracking PO',     icon: 'ti-truck-delivery' },
   pembayaran: { label: 'Riwayat Bayar',   icon: 'ti-cash' },
   master:     { label: 'Master Barang',   icon: 'ti-list-details' },
   // 15 Sep 2026: 'supplier' dihapus dari sini, pindah ke Channel > Supplier & ROP
 };
-var _HS_VIEW_ORDER = ['overview', 'restock', 'bon', 'pembayaran', 'master'];
+var _HS_VIEW_ORDER = ['overview', 'restock', 'bon', 'po', 'pembayaran', 'master'];
 
 // Jenis supplier: 'dropship' = suplier yang kirim langsung hari itu juga
 // (gak perlu PO). 'reseller' = harus PO dulu + (opsional) uang muka, baru
@@ -1773,7 +1815,7 @@ function hsSwitchView(view) {
     if (panel) panel.classList.toggle('active', v === view);
   });
   var supRow = document.getElementById('hs-supplier-row');
-  if (supRow) supRow.style.display = (view === 'overview' || view === 'restock' || view === 'bon' || view === 'master' || view === 'supplier') ? 'none' : '';
+  if (supRow) supRow.style.display = (view === 'overview' || view === 'restock' || view === 'bon' || view === 'po' || view === 'master' || view === 'supplier') ? 'none' : '';
 
   document.getElementById('hs-hdr-heading').textContent  = _HS_VIEW_LABEL[view].label;
   document.getElementById('hs-hdr-icon').className       = 'ti ' + _HS_VIEW_LABEL[view].icon;
@@ -2536,7 +2578,7 @@ function hsRenderBonList() {
   if (!el) return;
 
   hsRenderBonSwitcher();
-  hsRenderPoBerjalan();   // progres PO di tab Re Stock → Daftar PO ikut segar tiap data bon dimuat ulang
+  hsRenderPoTab();   // tab PO ikut segar tiap data bon dimuat ulang
 
   // Poin 4 (23 Agu 2026): Jurnal Re-Stock cuma nampilin bon yang BELUM lunas —
   // bon yang udah lunas tetep kesimpen di DB & keitung di Riwayat Bayar,
@@ -3537,6 +3579,7 @@ async function hsSimpanBon() {
       total:       Math.round(total),
       mode_beli:   modeBeli,
     };
+    if (modeBeli === 'po') bonData.dari_po = true;   // PO tidak pernah diturunkan lagi lewat edit
 
     var bonId;
     if (id) {
@@ -3549,6 +3592,7 @@ async function hsSimpanBon() {
       for (var i=0;i<oldItems.length;i++) { await dbDelete('hutang_bon_item', oldItems[i].id); }
     } else {
       bonData.status = 'belum_lunas';
+      if (_hsPoBonSkus) bonData.dari_po = true;   // bon yang lahir dari Daftar PO = PO, apa pun jenis suppliernya (tab PO)
       bonData.is_po  = (modeBeli === 'po'); // PO (reseller ATAU dropship mode-PO) = belum diterima, butuh "Tandai Diterima"
       var newBon = await dbInsert('hutang_bon', bonData);
       bonId = newBon[0].id;
@@ -4499,6 +4543,7 @@ async function hsSimpanTerimaBarang() {
     await _hsAutoStockInFromBon(bonId, b0 ? b0.supplier_id : null, tglDiterima, updates);
     document.getElementById('hs-detail-po-banner').style.display = 'none';
     hsCloseSheet('hs-sheet-terima');
+    delete _hsPoQtyCache[bonId];
     hsRenderBonList();
     await hsOpenDetailBon(bonId); // refresh rincian biar qty diterima ke-update di layar
   } catch(e) {

@@ -1238,7 +1238,7 @@ async function _stokSimpanPO(sku, qty, prod, opt) {
     }
     // 2. Bon P.O langsung diterima (is_po=false + tgl_diterima) + itemnya
     var insBon = await dbInsert('hutang_bon', {
-      supplier_id: opt.sup.id, tanggal: tgl, no_nota: null, total: total, mode_beli: 'po',
+      supplier_id: opt.sup.id, tanggal: tgl, no_nota: null, total: total, mode_beli: 'po', dari_po: true,
       status: 'belum_lunas', is_po: false, tgl_diterima: tgl
     });
     var bonId = (Array.isArray(insBon) ? insBon[0] : insBon).id;
