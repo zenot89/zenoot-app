@@ -1119,9 +1119,54 @@ function _hsSisaBon(bon) {
 // minimum-order floor supplier gak "maksa" restock barang yg udah gak
 // gerak. 30 Agu 2026. ──────────────────────────────────────────────
 var _hsRestockItems     = [];
-var _hsPoList = [];   // Daftar PO: pesanan yang sedang disusun {sku,katalog,varian,boss,qty,harga_pcs,harga_sumber}
-try { _hsPoList = JSON.parse(localStorage.getItem('zenot_hs_po_list') || '[]') || []; } catch (e) { _hsPoList = []; }
-function _hsPoSave() { try { localStorage.setItem('zenot_hs_po_list', JSON.stringify(_hsPoList)); } catch (e) {} }
+var _hsPoList = [];   // Daftar PO: pesanan yang sedang disusun {sku,katalog,varian,boss,qty,harga_pcs,harga_sumber} — tersimpan di Supabase (hutang_po_draft), sama di semua perangkat
+var _hsPoDb      = {};    // sku → {id, qty}: salinan baris database, untuk menghitung selisih saat sinkron
+var _hsPoDbOk    = true;  // false = tabel hutang_po_draft belum ada (jalankan zenoot-po-draft.sql)
+var _hsPoDirty   = false;
+var _hsPoTimer   = null;
+var _hsPoQueue   = Promise.resolve();
+async function _hsPoMuat() {
+  await _hsPoFlush();
+  try {
+    var rows = await dbGet('hutang_po_draft', '&order=id.asc');
+    _hsPoDb = {};
+    _hsPoList = rows.map(function(r) {
+      _hsPoDb[r.sku] = { id: r.id, qty: r.qty };
+      return { sku: r.sku, katalog: r.katalog, varian: r.varian, boss: r.boss, qty: r.qty, harga_pcs: parseFloat(r.harga_pcs) || 0, harga_sumber: r.harga_sumber };
+    });
+    _hsPoDbOk = true;
+  } catch (e) { _hsPoDbOk = false; console.warn('[hutang] Daftar PO tidak termuat:', e); }
+}
+function _hsPoSave() {
+  _hsPoDirty = true;
+  clearTimeout(_hsPoTimer);
+  _hsPoTimer = setTimeout(_hsPoFlush, 500);
+}
+function _hsPoFlush() {
+  clearTimeout(_hsPoTimer);
+  if (_hsPoDirty) { _hsPoDirty = false; _hsPoQueue = _hsPoQueue.then(_hsPoSync); }
+  return _hsPoQueue;
+}
+async function _hsPoSync() {
+  if (!_hsPoDbOk) { alert('Daftar PO belum tersimpan: tabel hutang_po_draft belum ada di Supabase. Jalankan zenoot-po-draft.sql dulu.'); return; }
+  try {
+    var ada = {};
+    for (var i = 0; i < _hsPoList.length; i++) {
+      var x = _hsPoList[i], d = _hsPoDb[x.sku];
+      ada[x.sku] = true;
+      if (!d) {
+        var r = await dbInsert('hutang_po_draft', { sku: x.sku, katalog: x.katalog, varian: x.varian, boss: x.boss, qty: x.qty, harga_pcs: x.harga_pcs, harga_sumber: x.harga_sumber });
+        _hsPoDb[x.sku] = { id: r[0].id, qty: x.qty };
+      } else if (d.qty !== x.qty) {
+        await dbUpdate('hutang_po_draft', d.id, { qty: x.qty });
+        d.qty = x.qty;
+      }
+    }
+    for (var sku in _hsPoDb) {
+      if (!ada[sku]) { await dbDelete('hutang_po_draft', _hsPoDb[sku].id); delete _hsPoDb[sku]; }
+    }
+  } catch (e) { alert('Gagal menyimpan Daftar PO: ' + (e.message || e)); }
+}
 function _hsPoCari(sku) { return _hsPoList.find(function(x) { return x.sku === sku; }); }
 var _hsRestockCashTotal = 0;
 var _hsRestockProduk    = [];   // semua produk non-arsip (bahan picker + PO)
@@ -1145,6 +1190,7 @@ async function hsLoadRestockPO() {
     var d7     = new Date(today); d7.setDate(d7.getDate() - 6);
     var dari7  = d7.toISOString().slice(0, 10);
 
+    await _hsPoMuat();   // Daftar PO (database) ikut dimuat supaya centang di tab Saran benar
     var [penjualan14, produkAll, stokData, jurnalAll, kasAkun, jurnalKas, barangAll] = await Promise.all([
       dbGet('jurnal_penjualan', '&select=sku,qty,tanggal&or=(order_status.neq.CANCELLED,order_status.is.null)&tanggal=gte.' + dari14),
       dbGet('produk',           '&order=katalog.asc'),
@@ -1379,8 +1425,9 @@ function hsRenderRestockList() {
 }
 
 // ── DAFTAR PO: pesanan yang sedang disusun, per supplier (17 Des 2026) ──
-function hsRestockTab(t) {
+async function hsRestockTab(t) {
   var po = t === 'po';
+  if (po) { await _hsPoMuat(); hsRenderRestockList(); }   // ambil versi terbaru dari database (perubahan dari perangkat lain)
   document.getElementById('hs-rs-saran').style.display = po ? 'none' : '';
   document.getElementById('hs-rs-po').style.display = po ? '' : 'none';
   document.getElementById('hs-rs-tab-saran').className = 'btn btn-sm' + (po ? '' : ' btn-primary');
