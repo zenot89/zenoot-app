@@ -147,6 +147,8 @@ Ada 3 repo GitHub terpisah, jangan sampai file ketuker:
 
 - **Re Stock bebas (17 Des 2026, hutang-supplier.js)**: (1) kolom Qty di tabel Re Stock = input bebas per pcs (angka rekomendasi/kelipatan supplier hanya nilai awal), Nilai = `harga_pcs × qty` ikut berubah. (2) Tombol **+ PO** membuka picker semua SKU produk non-arsip (bukan cuma rekomendasi); SKU manual masuk daftar dengan qty 1, ada tanda × untuk menghapus, dan tetap ada saat Re Stock dimuat ulang. (3) "Barang Diterima" memperingatkan item yang belum ter-link ke Kelola Produk (stok TIDAK bertambah otomatis), tidak lagi gagal diam-diam. Harga Master Barang tetap per lusin ÷ 12 (tidak diubah).
 
+- **Paste Massal Master Barang = perbarui bila sudah ada (17 Des 2026, `hsSimpanPasteBarang`)**: baris dengan supplier + SKU yang sama (atau barang lama tanpa link yang `varian_warna`-nya sama dengan SKU) DIPERBARUI, bukan ditambah dobel; sel yang dikosongkan di paste tidak menimpa nilai lama; link produk ikut terisi. Dipakai untuk melengkapi SKU Supplier / SKU Variasi Supplier / Harga PO.
+
 ## Belum kelar / open issue
 
 - Sistem Re-Stock ada 2 versi gak sinkron: restock.js (baca produk.boss langsung, semua supplier) vs hutang-supplier.js tab Re Stock (filter Reseller/PO doang, prioritas link hutang_barang). SKU sama bisa beda status/boss di 2 tempat. User minta di-skip dulu, dipikirin ulang arahnya (satuin sistem / bikin gate keliatan di UI).

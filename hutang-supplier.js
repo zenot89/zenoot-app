@@ -4806,11 +4806,28 @@ async function hsSimpanPasteBarang() {
 
   try {
     btn.disabled = true;
-    var ok = 0, skipped = 0;
+    var ok = 0, skipped = 0, diperbarui = 0;
     for (var i = 0; i < _hsParsedBarang.length; i++) {
       var r = _hsParsedBarang[i];
       if (!r.matched) { skipped++; continue; } // SKU gak ketemu di Kelola Produk — dilewatin, gak diimport ngasal
       var supplierId = await resolveRowSupplier(r);
+      // Barang yang sudah ada (supplier sama + produk sama, atau barang lama tanpa link yang varian_warna-nya sama dgn SKU) DIPERBARUI, bukan ditambah dobel.
+      // Kolom yang dikosongkan di paste tidak menimpa nilai lama.
+      var skuU = (r.sku_variasi_input || '').toUpperCase();
+      var ada = _hsBarangMaster.find(function(b) {
+        return String(b.supplier_id) === String(supplierId) && (b.produk_id === r.produk_id || (!b.produk_id && (b.varian_warna || '').toUpperCase() === skuU));
+      });
+      if (ada) {
+        var upd = { produk_id: r.produk_id, katalog_produk: r.katalog_produk, varian_warna: r.varian_warna };
+        if (r.nama_supplier) upd.nama_supplier = r.nama_supplier;
+        if (r.sku_variasi_supplier) upd.sku_variasi_supplier = r.sku_variasi_supplier;
+        if (r.harga_per_lusin > 0) upd.harga_per_lusin = r.harga_per_lusin;
+        if (r.harga_po_per_lusin) upd.harga_po_per_lusin = r.harga_po_per_lusin;
+        await dbUpdate('hutang_barang', ada.id, upd);
+        diperbarui++; ok++;
+        btn.textContent = 'Menyimpan ' + ok + '/' + _hsParsedBarang.length + '...';
+        continue;
+      }
       await dbInsert('hutang_barang', {
         supplier_id: supplierId,
         produk_id: r.produk_id,
@@ -4826,7 +4843,7 @@ async function hsSimpanPasteBarang() {
     }
     closeModal('hs-sheet-paste-barang');
     await loadHutangSupplier();
-    alert('✓ ' + ok + ' barang berhasil disimpan!' + (skipped ? '\n⚠ ' + skipped + ' baris dilewatin (SKU Variasi gak ketemu di Kelola Produk).' : ''));
+    alert('✓ ' + ok + ' barang berhasil disimpan' + (diperbarui ? ' (' + diperbarui + ' diperbarui, ' + (ok - diperbarui) + ' baru)' : '') + '!' + (skipped ? '\n⚠ ' + skipped + ' baris dilewatin (SKU Variasi gak ketemu di Kelola Produk).' : ''));
   } catch(e) {
     alert('Gagal simpan: ' + e.message);
   } finally {
