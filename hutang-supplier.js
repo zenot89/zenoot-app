@@ -517,7 +517,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
           <div class="hs-restock-cash-val" id="hs-restock-cash-total">—</div>
         </div>
         <div class="hs-restock-cash-item">
-          <div class="hs-restock-cash-lbl">Dicentang</div>
+          <div class="hs-restock-cash-lbl">Total PO</div>
           <div class="hs-restock-cash-val" id="hs-restock-checked-total" style="color:var(--warn)">Rp 0</div>
         </div>
         <div class="hs-restock-cash-item">
@@ -526,9 +526,14 @@ document.getElementById('page-hutang-supplier').innerHTML = `
         </div>
       </div>
       <div class="hs-divider"></div>
-      <div class="hs-toolbar" style="margin-bottom:8px">
+      <div class="hs-toolbar" style="margin-bottom:8px;justify-content:space-between">
+        <div style="display:flex;gap:6px">
+          <button id="hs-rs-tab-saran" class="btn btn-sm btn-primary" onclick="hsRestockTab('saran')">Saran</button>
+          <button id="hs-rs-tab-po" class="btn btn-sm" onclick="hsRestockTab('po')">Daftar PO (0)</button>
+        </div>
         <button class="btn btn-sm btn-primary" onclick="hsRestockTambahOpen()"><i class="ti ti-plus"></i> PO</button>
       </div>
+      <div id="hs-rs-saran">
       <div class="hs-table-wrap">
         <table class="hs-table hs-restock-table">
           <thead>
@@ -542,6 +547,8 @@ document.getElementById('page-hutang-supplier').innerHTML = `
         </table>
       </div>
       <div style="font-size:11px;color:var(--ink3);margin-top:6px">* Nilai dari HPP internal — SKU ini belum di-link ke Master Barang, jadi belum pakai harga PO/Dropship asli dari supplier. Link dulu lewat Master Barang biar akurat.</div>
+      </div><!-- /hs-rs-saran -->
+      <div id="hs-rs-po" style="display:none"></div>
     </div>
 
     <div id="hs-panel-bon" class="hs-panel">
@@ -1097,7 +1104,10 @@ function _hsSisaBon(bon) {
 // minimum-order floor supplier gak "maksa" restock barang yg udah gak
 // gerak. 30 Agu 2026. ──────────────────────────────────────────────
 var _hsRestockItems     = [];
-var _hsRestockChecked   = {};
+var _hsPoList = [];   // Daftar PO: pesanan yang sedang disusun {sku,katalog,varian,boss,qty,harga_pcs,harga_sumber}
+try { _hsPoList = JSON.parse(localStorage.getItem('zenot_hs_po_list') || '[]') || []; } catch (e) { _hsPoList = []; }
+function _hsPoSave() { try { localStorage.setItem('zenot_hs_po_list', JSON.stringify(_hsPoList)); } catch (e) {} }
+function _hsPoCari(sku) { return _hsPoList.find(function(x) { return x.sku === sku; }); }
 var _hsRestockCashTotal = 0;
 var _hsRestockProduk    = [];   // semua produk non-arsip (bahan picker + PO)
 var _hsRestockHbByProduk = {};  // produk_id → baris hutang_barang
@@ -1307,9 +1317,7 @@ async function hsLoadRestockPO() {
       return (a.dos === null ? 999 : a.dos) - (b.dos === null ? 999 : b.dos);
     });
 
-    var manual = _hsRestockItems.filter(function(m) { return m.manual && !items.some(function(x) { return x.sku === m.sku; }); });
-    _hsRestockItems   = items.concat(manual);
-    _hsRestockChecked = {};
+    _hsRestockItems   = items;
     hsRenderRestockList();
   } catch(e) {
     console.error('hsLoadRestockPO error', e);
@@ -1332,44 +1340,96 @@ function hsRenderRestockList() {
   }
 
   listEl.innerHTML = _hsRestockItems.map(function(it, i) {
-    var checked = _hsRestockChecked[it.sku] ? 'checked' : '';
+    var checked = _hsPoCari(it.sku) ? 'checked' : '';
     var skuAttr = it.sku.replace(/'/g, "\\'");
     var sisaTxt = it.sisa !== null ? it.sisa : '—';
     var skuVarSupCell = it.sku_variasi_supplier
       ? _hsEsc(it.sku_variasi_supplier)
       : '<span style="color:var(--ink3);font-style:italic;font-size:11px">belum di-link</span>';
     var nilaiTitle = it.harga_sumber === 'hutang_barang' ? 'Harga dari Master Barang' : 'Harga dari HPP internal (belum di-link ke Master Barang)';
-    return '<tr data-sku="' + _hsEsc(it.sku) + '"' + (_hsRestockChecked[it.sku] ? ' class="hs-restock-checked-row"' : '') + '>' +
+    return '<tr data-sku="' + _hsEsc(it.sku) + '"' + (_hsPoCari(it.sku) ? ' class="hs-restock-checked-row"' : '') + '>' +
       '<td class="hs-restock-chk"><input type="checkbox" ' + checked + ' onchange="hsRestockToggle(\'' + skuAttr + '\', this.checked)"></td>' +
-      '<td>' + (i + 1) + (it.manual ? ' <i class="ti ti-x" style="cursor:pointer;color:var(--danger)" title="Hapus dari daftar" onclick="hsRestockHapus(\'' + skuAttr + '\')"></i>' : '') + '</td>' +
+      '<td>' + (i + 1) + '</td>' +
       '<td>' + _hsEsc(it.boss) + '</td>' +
       '<td>' + _hsEsc(it.katalog) + '</td>' +
       '<td>' + _hsEsc(it.varian) + '</td>' +
       '<td>' + skuVarSupCell + '</td>' +
       '<td class="hs-table-num">' + sisaTxt + '</td>' +
-      '<td class="hs-table-num"><input type="text" inputmode="numeric" value="' + it.qty_order + '" style="width:56px;text-align:right" oninput="hsRestockQty(\'' + skuAttr + '\', this.value)"></td>' +
-      '<td class="hs-table-num hs-restock-nilai" title="' + nilaiTitle + '">' + fmtRpFull(it.nilai) + (it.harga_sumber !== 'hutang_barang' ? ' *' : '') + '</td>' +
+      '<td class="hs-table-num">' + it.qty_order + '</td>' +
+      '<td class="hs-table-num" title="' + nilaiTitle + '">' + fmtRpFull(it.nilai) + (it.harga_sumber !== 'hutang_barang' ? ' *' : '') + '</td>' +
     '</tr>';
   }).join('');
 
   hsRestockUpdateRunningTotal();
 }
 
-// Qty Re Stock bebas per pcs (tidak dibulatkan) — angka rekomendasi cuma nilai awal.
+// ── DAFTAR PO: pesanan yang sedang disusun, per supplier (17 Des 2026) ──
+function hsRestockTab(t) {
+  var po = t === 'po';
+  document.getElementById('hs-rs-saran').style.display = po ? 'none' : '';
+  document.getElementById('hs-rs-po').style.display = po ? '' : 'none';
+  document.getElementById('hs-rs-tab-saran').className = 'btn btn-sm' + (po ? '' : ' btn-primary');
+  document.getElementById('hs-rs-tab-po').className = 'btn btn-sm' + (po ? ' btn-primary' : '');
+  if (po) hsRenderPoList();
+}
+
 function hsRestockQty(sku, val) {
-  var it = _hsRestockItems.find(function(x) { return x.sku === sku; });
+  var it = _hsPoCari(sku);
   if (!it) return;
-  it.qty_order = parseInt(String(val).replace(/[^0-9]/g, ''), 10) || 0;
-  it.nilai = it.harga_pcs * it.qty_order;
-  var tr = document.querySelector('#hs-restock-list tr[data-sku="' + sku.replace(/"/g, '\\"') + '"] .hs-restock-nilai');
-  if (tr) tr.textContent = fmtRpFull(it.nilai) + (it.harga_sumber !== 'hutang_barang' ? ' *' : '');
+  it.qty = parseInt(String(val).replace(/[^0-9]/g, ''), 10) || 0;
+  _hsPoSave();
   hsRestockUpdateRunningTotal();
+  _hsPoTotals();
 }
 
 function hsRestockHapus(sku) {
-  _hsRestockItems = _hsRestockItems.filter(function(x) { return x.sku !== sku; });
-  delete _hsRestockChecked[sku];
+  _hsPoList = _hsPoList.filter(function(x) { return x.sku !== sku; });
+  _hsPoSave();
   hsRenderRestockList();
+  hsRenderPoList();
+}
+
+// Isi ulang angka subtotal & total tanpa render ulang (supaya kolom qty yang sedang diketik tidak kehilangan fokus).
+function _hsPoTotals() {
+  var perSup = {}, all = 0;
+  _hsPoList.forEach(function(x) {
+    var sub = Math.round(x.harga_pcs * x.qty);
+    var el = document.querySelector('#hs-rs-po [data-sub="' + x.sku.replace(/"/g, '\\"') + '"]');
+    if (el) el.textContent = fmtRpFull(sub);
+    perSup[x.boss] = (perSup[x.boss] || 0) + sub;
+    all += sub;
+  });
+  document.querySelectorAll('#hs-rs-po [data-sup-total]').forEach(function(el) { el.textContent = fmtRpFull(perSup[el.getAttribute('data-sup-total')] || 0); });
+  var g = document.getElementById('hs-po-grand');
+  if (g) g.textContent = fmtRpFull(all);
+}
+
+function hsRenderPoList() {
+  var host = document.getElementById('hs-rs-po');
+  if (!host) return;
+  if (!_hsPoList.length) {
+    host.innerHTML = '<div class="hs-empty" style="padding:24px 0">Belum ada PO. Centang barang di tab Saran, atau tekan + PO untuk memilih SKU sendiri.</div>';
+    return;
+  }
+  var grup = {}, urut = [];
+  _hsPoList.forEach(function(x) { if (!grup[x.boss]) { grup[x.boss] = []; urut.push(x.boss); } grup[x.boss].push(x); });
+  urut.sort();
+  var h = '<div class="hs-table-wrap"><table class="hs-table"><thead><tr><th>Barang</th><th class="hs-table-num">Harga/pcs</th><th class="hs-table-num">Qty</th><th class="hs-table-num">Subtotal</th><th style="width:32px"></th></tr></thead><tbody>';
+  urut.forEach(function(sup) {
+    h += '<tr><td colspan="3" style="font-weight:700">' + _hsEsc(sup) + '</td><td class="hs-table-num" style="font-weight:700" data-sup-total="' + _hsEsc(sup) + '"></td><td></td></tr>';
+    grup[sup].forEach(function(x) {
+      var skuAttr = x.sku.replace(/'/g, "\\'");
+      h += '<tr><td>' + _hsEsc(x.katalog) + ' — ' + _hsEsc(x.varian) + '</td>' +
+        '<td class="hs-table-num">' + fmtRpFull(Math.round(x.harga_pcs)) + (x.harga_sumber !== 'hutang_barang' ? ' *' : '') + '</td>' +
+        '<td class="hs-table-num"><input type="text" inputmode="numeric" value="' + x.qty + '" style="width:56px;text-align:right" oninput="hsRestockQty(\'' + skuAttr + '\', this.value)"></td>' +
+        '<td class="hs-table-num" data-sub="' + _hsEsc(x.sku) + '"></td>' +
+        '<td><i class="ti ti-x" style="cursor:pointer;color:var(--danger)" title="Hapus dari PO" onclick="hsRestockHapus(\'' + skuAttr + '\')"></i></td></tr>';
+    });
+  });
+  h += '<tr><td colspan="3" style="font-weight:700">Total semua PO</td><td class="hs-table-num" style="font-weight:700" id="hs-po-grand"></td><td></td></tr></tbody></table></div>' +
+    '<div style="font-size:11px;color:var(--ink3);margin-top:6px">* Harga dari HPP internal — belum di-link ke Master Barang.</div>';
+  host.innerHTML = h;
+  _hsPoTotals();
 }
 
 // + PO: tambah SKU apa pun dari produk ke daftar Re Stock (di luar rekomendasi), qty awal 1 dan bebas diubah.
@@ -1453,35 +1513,38 @@ function hsRestockTambahPilih(produkId) {
   if (!p) return;
   var sku = (p.sku_variasi || p.sku).trim().toUpperCase();
   hsRestockTambahClose();
-  if (_hsRestockItems.some(function(x) { return x.sku === sku; })) { _hsRestockChecked[sku] = true; hsRenderRestockList(); return; }
-  var hb = _hsRestockHbByProduk[p.id];
-  var harga = p.hpp || 0, sumber = 'hpp';
-  if (hb) {
-    var lusin = hb.harga_po_per_lusin || hb.harga_per_lusin;
-    if (lusin) { harga = lusin / 12; sumber = 'hutang_barang'; }
+  if (!_hsPoCari(sku)) {
+    var hb = _hsRestockHbByProduk[p.id];
+    var harga = p.hpp || 0, sumber = 'hpp';
+    if (hb) {
+      var lusin = hb.harga_po_per_lusin || hb.harga_per_lusin;
+      if (lusin) { harga = lusin / 12; sumber = 'hutang_barang'; }
+    }
+    var uIdx = sku.lastIndexOf('_');
+    _hsPoList.push({ sku: sku, katalog: p.katalog || '—', varian: uIdx >= 0 ? sku.slice(uIdx + 1) : sku,
+      boss: _hsRestockSupplierNama(p).toUpperCase(), qty: 1, harga_pcs: harga, harga_sumber: sumber });
+    _hsPoSave();
   }
-  var uIdx = sku.lastIndexOf('_');
-  _hsRestockItems.push({
-    sku: sku, katalog: p.katalog || '—', varian: uIdx >= 0 ? sku.slice(uIdx + 1) : sku,
-    boss: _hsRestockSupplierNama(p).toUpperCase() || '—',
-    sisa: _hsRestockSisaMap[sku] !== undefined ? _hsRestockSisaMap[sku] : null,
-    qty_order: 1, nilai: harga, harga_pcs: harga, prioritas: 'PERLU', dos: null,
-    sku_variasi_supplier: hb ? (hb.sku_variasi_supplier || '') : '', harga_sumber: sumber, manual: true
-  });
-  _hsRestockChecked[sku] = true;
   hsRenderRestockList();
+  hsRestockTab('po');
 }
 
 function hsRestockToggle(sku, checked) {
-  if (checked) _hsRestockChecked[sku] = true; else delete _hsRestockChecked[sku];
-  hsRestockUpdateRunningTotal();
+  if (checked) {
+    var it = _hsRestockItems.find(function(x) { return x.sku === sku; });
+    if (it && !_hsPoCari(sku)) _hsPoList.push({ sku: sku, katalog: it.katalog, varian: it.varian, boss: it.boss, qty: it.qty_order, harga_pcs: it.harga_pcs, harga_sumber: it.harga_sumber });
+  } else {
+    _hsPoList = _hsPoList.filter(function(x) { return x.sku !== sku; });
+  }
+  _hsPoSave();
+  hsRenderRestockList();
 }
 
 function hsRestockUpdateRunningTotal() {
   var checkedTotal = 0;
-  _hsRestockItems.forEach(function(it) {
-    if (_hsRestockChecked[it.sku]) checkedTotal += it.nilai;
-  });
+  _hsPoList.forEach(function(x) { checkedTotal += Math.round(x.harga_pcs * x.qty); });
+  var tabPo = document.getElementById('hs-rs-tab-po');
+  if (tabPo) tabPo.textContent = 'Daftar PO (' + _hsPoList.length + ')';
   var remaining  = _hsRestockCashTotal - checkedTotal;
   var checkedEl  = document.getElementById('hs-restock-checked-total');
   var remainEl   = document.getElementById('hs-restock-remaining-total');
