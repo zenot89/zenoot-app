@@ -191,6 +191,17 @@ document.getElementById('page-hutang-supplier').innerHTML = `
     #hs-panel-po.active { overflow-y:hidden; }
     #hs-panel-po > *:not(#hs-po-list) { flex:none; }
     #hs-panel-po > #hs-po-list { flex:1 1 0; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-right:2px; }
+    /* Stepper tahap PO: Dipesan → Dikerjakan → Selesai → Diterima (kartu tab PO + progres di rincian bon) */
+    .hs-po-steps { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:6px; font-size:11.5px; color:var(--ink3); }
+    .hs-po-step { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+    .hs-po-step i { width:10px; height:10px; border-radius:50%; border:2px solid var(--ink4); box-sizing:border-box; display:inline-block; flex:none; }
+    .hs-po-step small { font-size:10.5px; font-weight:600; color:var(--ink3); }
+    .hs-po-step.done { color:var(--ink); font-weight:700; }
+    .hs-po-step.done i { background:var(--ok); border-color:var(--ok); }
+    .hs-po-step.now { color:var(--ink); font-weight:800; }
+    .hs-po-step.now i { background:var(--info); border-color:var(--info); }
+    .hs-po-sep { width:16px; height:2px; border-radius:1px; background:var(--ink4); flex:none; }
+    .hs-po-sep.done { background:var(--ok); }
     /* 4 Okt 2026: nama hari setelah nama supplier di kartu bon (sebelum ikon ?) */
     .hs-bon-hari { flex:none; font-size:12px; font-weight:600; color:var(--ink3); white-space:nowrap; }
     .hs-bon-card { display:flex; align-items:center; gap:12px; background:var(--cream2); border:1px solid var(--ink4); border-radius:12px; padding:12px 14px; cursor:pointer; }
@@ -731,6 +742,13 @@ document.getElementById('page-hutang-supplier').innerHTML = `
           <div class="hs-donut" id="hs-detail-donut" style="--pct:0"><span id="hs-detail-donut-txt">0%</span></div>
         </div>
 
+        <div id="hs-detail-po-prog" style="display:none;margin-bottom:14px;padding:12px;border:1px solid var(--ink4);border-radius:10px;background:var(--cream2)">
+          <div class="hs-detail-section-title" style="margin:0 0 4px">Progres PO</div>
+          <div id="hs-po-prog-steps"></div>
+          <div id="hs-po-prog-info" style="font-size:12px;color:var(--ink2);margin:8px 0 10px"></div>
+          <div id="hs-po-prog-aksi"></div>
+        </div>
+
         <div id="hs-detail-po-banner" style="display:none;margin-bottom:14px;padding:10px 12px;border:1.5px solid var(--info);border-radius:10px;background:rgba(47,111,176,.08);position:relative">
           <div class="hs-row-2" style="gap:8px;align-items:end">
             <div class="hs-form-group" style="margin-bottom:0">
@@ -765,6 +783,22 @@ document.getElementById('page-hutang-supplier').innerHTML = `
         <div style="font-size:12px;color:var(--ink2);margin-bottom:10px">Cocokin qty yang BENERAN diterima per SKU. Kalau supplier cuma kirim sebagian, ganti angkanya di sini.</div>
         <div id="hs-terima-list"></div>
         <button class="hs-btn-pill hs-btn-primary" style="width:100%;justify-content:center;margin-top:12px" onclick="hsSimpanTerimaBarang()"><i class="ti ti-check"></i> Konfirmasi Diterima</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SHEET: QTY SUDAH JADI (progres pembuatan per SKU, dibuka dari rincian PO) ── -->
+  <div class="hs-sheet-overlay" id="hs-sheet-jadi" onclick="if(event.target===this) hsCloseSheet('hs-sheet-jadi')">
+    <div class="hs-sheet-page">
+      <div class="hs-sheet-handle"><span></span></div>
+      <div class="hs-sheet-header">
+        <div class="hs-sheet-title">Qty Sudah Jadi</div>
+        <button class="hs-sheet-close" onclick="hsCloseSheet('hs-sheet-jadi')"><i class="ti ti-x"></i></button>
+      </div>
+      <div class="hs-sheet-body">
+        <div style="font-size:12px;color:var(--ink2);margin-bottom:10px">Isi jumlah yang sudah selesai dikerjakan per SKU. Kosong = belum dicatat.</div>
+        <div id="hs-jadi-list"></div>
+        <button class="hs-btn-pill hs-btn-primary" style="width:100%;justify-content:center;margin-top:12px" onclick="hsSimpanQtyJadi()"><i class="ti ti-check"></i> Simpan</button>
       </div>
     </div>
   </div>
@@ -1443,27 +1477,61 @@ async function hsRestockTab(t) {
   if (po) hsRenderPoList();
 }
 
-// ── TAB PO (18 Des 2026): semua bon yang berasal dari PO (hutang_bon.dari_po = true) + tracking Dipesan → Diterima → Lunas. ──
-// Berjalan = barang belum diterima ATAU belum lunas; Selesai = sudah diterima dan lunas (bon lunas disembunyikan di tab Bon, riwayat PO tetap di sini).
-var _hsPoQtyCache = {};   // bon_id → {pesan, terima} dalam pcs; dibuang saat bon disimpan / barang ditandai diterima
-var _hsPoFilter = 'jalan';   // 'jalan' | 'selesai' | 'semua'
+// ── TAB PO (18 Des 2026): semua bon yang berasal dari PO (hutang_bon.dari_po = true) + tracking tahap. ──
+// Tahap: Dipesan → Dikerjakan → Selesai → Diterima. `is_po` = barang BELUM diterima; selama is_po true tahapnya di `po_tahap`
+// (dipesan|dikerjakan|selesai, tanggal di tgl_dikerjakan / tgl_selesai, estimasi di est_selesai); Diterima = is_po false (tgl_diterima).
+// Qty jadi per SKU = hutang_bon_item.qty_jadi. DP = pembayaran yang masuk ke bon sebelum barang diterima (dibaca dari hutang_pembayaran).
+// Tuntas = diterima DAN lunas (bon lunas disembunyikan di tab Bon, riwayat PO tetap di sini).
+var _hsPoQtyCache = {};   // bon_id → {pesan, jadi, terima} dalam pcs; dibuang saat bon / tahap / qty jadi berubah atau barang diterima
+var _hsPoFilter = 'jalan';   // 'jalan' | 'tuntas' | 'semua'
+var _HS_PO_TAHAP = ['dipesan', 'dikerjakan', 'selesai', 'diterima'];
+var _HS_PO_TAHAP_LBL = { dipesan: 'Dipesan', dikerjakan: 'Dikerjakan', selesai: 'Selesai', diterima: 'Diterima' };
 function hsPoFilterSet(f) { _hsPoFilter = f; hsRenderPoTab(); }
 function _hsPoLunas(b) { return b.status === 'lunas' || _hsSisaBon(b).sisa <= 0; }
-function _hsPoSelesai(b) { return !b.is_po && _hsPoLunas(b); }
+function _hsPoTuntas(b) { return !b.is_po && _hsPoLunas(b); }
+function _hsPoTahapOf(b) { return b.is_po ? (b.po_tahap || 'dipesan') : 'diterima'; }
+function _hsTglPendek(iso) {
+  if (!iso) return '';
+  var d = new Date(iso + 'T00:00:00');
+  if (isNaN(d.getTime())) return iso;
+  return d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][d.getMonth()];
+}
+function _hsPoQtyAdd(c, it) {
+  var k = it.satuan === 'lusin' ? 12 : 1;
+  c.pesan += (it.qty || 0) * k;
+  c.jadi += (it.qty_jadi || 0) * k;
+  c.terima += (it.qty_diterima != null ? it.qty_diterima : (it.qty || 0)) * k;
+  return c;
+}
+function _hsPoStepsHtml(b) {
+  var cur = _HS_PO_TAHAP.indexOf(_hsPoTahapOf(b));
+  var tgl = { dipesan: b.tanggal, dikerjakan: b.tgl_dikerjakan, selesai: b.tgl_selesai, diterima: b.tgl_diterima };
+  return '<div class="hs-po-steps">' + _HS_PO_TAHAP.map(function(t, i) {
+    var cls = (i < cur || (i === cur && t === 'diterima')) ? 'done' : (i === cur ? 'now' : '');
+    return (i ? '<span class="hs-po-sep' + (i <= cur ? ' done' : '') + '"></span>' : '') +
+      '<span class="hs-po-step ' + cls + '"><i></i>' + _HS_PO_TAHAP_LBL[t] + (i <= cur && tgl[t] ? ' <small>' + _hsTglPendek(tgl[t]) + '</small>' : '') + '</span>';
+  }).join('') + '</div>';
+}
+function _hsPoBayarTxt(b) {
+  var st = _hsSisaBon(b);
+  var pct = b.total > 0 ? Math.max(0, Math.min(100, Math.round(st.bayar / b.total * 100))) : 0;
+  if (b.is_po) return (st.bayar > 0 ? 'DP ' + fmtRpFull(st.bayar) + ' (' + pct + '%)' : 'Belum ada DP') + ' · Sisa ' + fmtRpFull(Math.max(0, st.sisa));
+  return _hsPoLunas(b) ? 'Lunas ✓' : 'Terbayar ' + fmtRpFull(st.bayar) + ' · Sisa ' + fmtRpFull(Math.max(0, st.sisa));
+}
 async function hsRenderPoTab() {
   var host = document.getElementById('hs-po-list');
   if (!host) return;
   var semua = _hsBonList.filter(function(b) { return b.dari_po; })
     .sort(function(a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)); });
-  var nSelesai = semua.filter(_hsPoSelesai).length;
-  var nJalan = semua.length - nSelesai;
+  var nTuntas = semua.filter(_hsPoTuntas).length;
+  var nJalan = semua.length - nTuntas;
   var bar = document.getElementById('hs-po-filter');
-  if (bar) bar.innerHTML = [['jalan', 'Berjalan', nJalan], ['selesai', 'Selesai', nSelesai], ['semua', 'Semua', semua.length]].map(function(f) {
+  if (bar) bar.innerHTML = [['jalan', 'Berjalan', nJalan], ['tuntas', 'Tuntas', nTuntas], ['semua', 'Semua', semua.length]].map(function(f) {
     return '<button class="btn btn-sm' + (_hsPoFilter === f[0] ? ' btn-primary' : '') + '" onclick="hsPoFilterSet(\'' + f[0] + '\')">' + f[1] + ' (' + f[2] + ')</button>';
   }).join('');
-  var list = _hsPoFilter === 'semua' ? semua : semua.filter(function(b) { return (_hsPoFilter === 'selesai') === _hsPoSelesai(b); });
+  var list = _hsPoFilter === 'semua' ? semua : semua.filter(function(b) { return (_hsPoFilter === 'tuntas') === _hsPoTuntas(b); });
   if (!list.length) {
-    host.innerHTML = '<div class="hs-empty" style="padding:24px 0">' + (semua.length ? 'Tidak ada PO di filter ini.' : 'Belum ada PO. PO yang dibuat dari tab Re Stock (Buat Bon) akan tampil di sini beserta tracking-nya.') + '</div>';
+    host.innerHTML = '<div class="hs-empty" style="padding:24px 0">' + (semua.length ? 'Tidak ada PO di filter ini.' : 'Belum ada PO. PO yang dibuat dari tab Re Stock (Buat PO) akan tampil di sini beserta tracking-nya.') + '</div>';
     return;
   }
   var perlu = list.filter(function(b) { return _hsPoQtyCache[b.id] === undefined; }).map(function(b) { return b.id; });
@@ -1471,43 +1539,171 @@ async function hsRenderPoTab() {
     var sup = _hsSupplierList.find(function(x) { return x.id === b.supplier_id; });
     var st = _hsSisaBon(b);
     var pct = b.total > 0 ? Math.max(0, Math.min(100, Math.round(st.bayar / b.total * 100))) : 0;
-    var diterima = !b.is_po;
+    var tahap = _hsPoTahapOf(b);
     var lunas = _hsPoLunas(b);
     var q = _hsPoQtyCache[b.id];
-    var sebagian = !!(q && diterima && q.terima < q.pesan);
-    var badgeCls = 'hs-badge-po', badgeTxt = 'Menunggu barang';
-    if (diterima) {
-      if (lunas) { badgeCls = 'hs-badge-lunas'; badgeTxt = 'Selesai'; }
-      else { badgeCls = 'hs-badge-cicil'; badgeTxt = sebagian ? 'Diterima sebagian' : 'Diterima'; }
-    }
+    var badgeCls = 'hs-badge-po', badgeTxt = 'Dipesan';
+    if (tahap === 'diterima') { badgeCls = 'hs-badge-lunas'; badgeTxt = lunas ? 'Tuntas' : ((q && q.terima < q.pesan) ? 'Diterima sebagian' : 'Diterima'); }
+    else if (tahap === 'selesai') { badgeCls = 'hs-badge-cicil'; badgeTxt = 'Selesai'; }
+    else if (tahap === 'dikerjakan') { badgeCls = 'hs-badge-belum'; badgeTxt = 'Dikerjakan'; }
     var warna = st.sisa <= 0 ? 'var(--ok)' : (st.bayar > 0 ? 'var(--warn)' : 'var(--info)');
-    var qtyTxt = q === undefined ? '… pcs' : (diterima ? q.terima + '/' + q.pesan + ' pcs' : q.pesan + ' pcs');
-    var lead = '';
-    if (diterima && b.tgl_diterima) {
+    var qtyTxt = '… pcs';
+    if (q) qtyTxt = tahap === 'diterima' ? q.terima + '/' + q.pesan + ' pcs' : ((tahap === 'dipesan' && !q.jadi) ? q.pesan + ' pcs' : q.jadi + '/' + q.pesan + ' pcs jadi');
+    var extra = '';
+    if (b.is_po && b.est_selesai) extra = ' · Est. selesai ' + _hsTglPendek(b.est_selesai);
+    if (!b.is_po && b.tgl_diterima) {
       var hari = Math.round((new Date(b.tgl_diterima) - new Date(b.tanggal)) / 86400000);
-      if (hari >= 0) lead = ' · ' + hari + ' hari';
+      if (hari >= 0) extra = ' · ' + hari + ' hari sejak dipesan';
     }
     return '<div class="hs-bon-card" onclick="hsOpenDetailBon(' + b.id + ')">' +
       '<div class="hs-donut" style="--pct:' + pct + ';--donut-color:' + warna + '"><span>' + pct + '%</span></div>' +
       '<div class="hs-bon-main">' +
         '<div class="hs-bon-top"><div class="hs-bon-nama-wrap"><div class="hs-bon-nama">' + _hsEsc(sup ? sup.nama : '—') + '</div>' + (_hsNamaHari(b.tanggal) ? '<span class="hs-bon-hari">' + _hsNamaHari(b.tanggal) + '</span>' : '') + '</div><div class="hs-bon-badge ' + badgeCls + '">' + badgeTxt + '</div></div>' +
         '<div class="hs-bon-sub">' + _hsFmtTgl(b.tanggal) + _hsBonNotaLabel(b) + ' · ' + qtyTxt + ' · Total ' + fmtRpFull(b.total) + '</div>' +
-        '<div class="hs-bon-sub" style="margin-top:2px">Dipesan ✓ → Barang ' + (diterima ? '✓ diterima' + (b.tgl_diterima ? ' ' + _hsFmtTgl(b.tgl_diterima) + lead : '') : '⏳ belum diterima') + ' → ' + (lunas ? 'Lunas ✓' : 'Sisa ' + fmtRpFull(st.sisa)) + '</div>' +
+        _hsPoStepsHtml(b) +
+        '<div class="hs-bon-sub" style="margin-top:6px">' + _hsPoBayarTxt(b) + extra + '</div>' +
       '</div></div>';
   }).join('');
   if (perlu.length) {
     try {
-      var items = await dbGet('hutang_bon_item', '&bon_id=in.(' + perlu.join(',') + ')&select=bon_id,qty,qty_diterima,satuan');
-      perlu.forEach(function(id) { _hsPoQtyCache[id] = { pesan: 0, terima: 0 }; });
+      var items = await dbGet('hutang_bon_item', '&bon_id=in.(' + perlu.join(',') + ')&select=bon_id,qty,qty_jadi,qty_diterima,satuan');
+      perlu.forEach(function(id) { _hsPoQtyCache[id] = { pesan: 0, jadi: 0, terima: 0 }; });
       (items || []).forEach(function(it) {
-        var k = it.satuan === 'lusin' ? 12 : 1, c = _hsPoQtyCache[it.bon_id];
-        if (!c) return;
-        c.pesan += (it.qty || 0) * k;
-        c.terima += (it.qty_diterima != null ? it.qty_diterima : (it.qty || 0)) * k;
+        var c = _hsPoQtyCache[it.bon_id];
+        if (c) _hsPoQtyAdd(c, it);
       });
       hsRenderPoTab();
     } catch (e) { console.warn('[hutang] qty tab PO:', e); }
   }
+}
+
+// Progres PO di rincian bon (sheet detail): stepper + info + tombol sesuai tahap. Dipanggil dari hsOpenDetailBon setelah item termuat.
+function _hsRenderPoProgres(b) {
+  var box = document.getElementById('hs-detail-po-prog');
+  if (!box) return;
+  if (!b.dari_po) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  var tahap = _hsPoTahapOf(b);
+  var q = { pesan: 0, jadi: 0, terima: 0 };
+  (_hsCurrentBonItems || []).forEach(function(it) { _hsPoQtyAdd(q, it); });
+  document.getElementById('hs-po-prog-steps').innerHTML = _hsPoStepsHtml(b);
+  var info = [];
+  if (b.is_po && (tahap !== 'dipesan' || q.jadi > 0)) info.push('Jadi ' + q.jadi + '/' + q.pesan + ' pcs');
+  if (!b.is_po) info.push('Diterima ' + q.terima + '/' + q.pesan + ' pcs');
+  info.push(_hsPoBayarTxt(b));
+  document.getElementById('hs-po-prog-info').textContent = info.join(' · ');
+  var aksi = '';
+  if (b.is_po) {
+    var maju = tahap === 'dipesan' ? ['dikerjakan', 'Mulai Dikerjakan', 'ti-tool'] : (tahap === 'dikerjakan' ? ['selesai', 'Tandai Selesai', 'ti-circle-check'] : null);
+    if (maju) {
+      aksi += '<div class="hs-row-2" style="gap:8px;align-items:end;margin-bottom:8px"><div class="hs-form-group" style="margin-bottom:0"><input type="date" id="hs-po-prog-tgl" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
+        '<button class="hs-btn-pill hs-btn-primary" style="justify-content:center" onclick="hsPoMajuTahap(\'' + maju[0] + '\')"><i class="ti ' + maju[2] + '"></i> ' + maju[1] + '</button></div>';
+    } else {
+      aksi += '<div style="font-size:12px;color:var(--ink3);margin-bottom:8px">Barang sudah selesai dikerjakan. Catat penerimaannya lewat "Barang Diterima" di bawah.</div>';
+    }
+    aksi += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
+      '<button class="hs-btn-pill hs-btn-ghost" onclick="hsOpenQtyJadi()"><i class="ti ti-list-check"></i> Qty Jadi</button>' +
+      '<button class="hs-btn-pill hs-btn-ghost" onclick="hsPoCatatDp()"><i class="ti ti-cash"></i> Catat DP</button>' +
+      (tahap !== 'dipesan' ? '<button class="hs-btn-pill hs-btn-ghost" onclick="hsPoMundurTahap()"><i class="ti ti-arrow-back-up"></i> Mundur Tahap</button>' : '') +
+      '</div>' +
+      '<div class="hs-form-group" style="margin-bottom:0"><label>Estimasi selesai</label><input type="date" id="hs-po-prog-est" value="' + (b.est_selesai || '') + '" onchange="hsPoSimpanEstimasi(this.value)"></div>';
+  }
+  document.getElementById('hs-po-prog-aksi').innerHTML = aksi;
+}
+
+// Satu pintu untuk semua perubahan data PO dari rincian: simpan ke bon, buang cache qty, segarkan tab PO + rincian.
+async function _hsPoSegarkan(b) {
+  delete _hsPoQtyCache[b.id];
+  hsRenderBonList();
+  await hsOpenDetailBon(b.id);
+}
+async function hsPoMajuTahap(baru) {
+  var b = _hsBonList.find(function(x) { return x.id === _hsCurrentBonId; });
+  if (!b || !b.is_po) return;
+  var tglEl = document.getElementById('hs-po-prog-tgl');
+  var tgl = (tglEl && tglEl.value) ? tglEl.value : new Date().toISOString().slice(0, 10);
+  if (tgl < b.tanggal && !(await zConfirm('Tanggal (' + tgl + ') lebih awal dari tanggal PO (' + b.tanggal + '). Yakin lanjut?', { title: 'Tanggal janggal', type: 'warn', ok: 'Yakin, lanjut' }))) return;
+  var payload = { po_tahap: baru };
+  payload[baru === 'dikerjakan' ? 'tgl_dikerjakan' : 'tgl_selesai'] = tgl;
+  try {
+    if (baru === 'selesai') {
+      // Qty jadi yang belum dicatat dianggap jadi semua; angkanya bisa dikoreksi lewat tombol Qty Jadi.
+      for (var i = 0; i < _hsCurrentBonItems.length; i++) {
+        var it = _hsCurrentBonItems[i];
+        if (it.qty_jadi == null) { await dbUpdate('hutang_bon_item', it.id, { qty_jadi: it.qty }); it.qty_jadi = it.qty; }
+      }
+    }
+    await dbUpdate('hutang_bon', b.id, payload);
+    Object.assign(b, payload);
+    await _hsPoSegarkan(b);
+  } catch (e) { alert('Gagal update tahap PO: ' + (e.message || e)); }
+}
+async function hsPoMundurTahap() {
+  var b = _hsBonList.find(function(x) { return x.id === _hsCurrentBonId; });
+  if (!b || !b.is_po) return;
+  var tahap = _hsPoTahapOf(b);
+  var payload = tahap === 'selesai' ? { po_tahap: 'dikerjakan', tgl_selesai: null } : (tahap === 'dikerjakan' ? { po_tahap: 'dipesan', tgl_dikerjakan: null } : null);
+  if (!payload) return;
+  if (!(await zConfirm('Kembalikan PO ke tahap ' + _HS_PO_TAHAP_LBL[payload.po_tahap] + '? Tanggal tahap ' + _HS_PO_TAHAP_LBL[tahap] + ' dihapus.', { title: 'Mundur tahap', ok: 'Mundur' }))) return;
+  try {
+    await dbUpdate('hutang_bon', b.id, payload);
+    Object.assign(b, payload);
+    await _hsPoSegarkan(b);
+  } catch (e) { alert('Gagal mundur tahap: ' + (e.message || e)); }
+}
+async function hsPoSimpanEstimasi(val) {
+  var b = _hsBonList.find(function(x) { return x.id === _hsCurrentBonId; });
+  if (!b) return;
+  try {
+    await dbUpdate('hutang_bon', b.id, { est_selesai: val || null });
+    b.est_selesai = val || null;
+    hsRenderBonList();
+  } catch (e) { alert('Gagal simpan estimasi: ' + (e.message || e)); }
+}
+function hsPoCatatDp() {
+  var b = _hsBonList.find(function(x) { return x.id === _hsCurrentBonId; });
+  if (!b) return;
+  hsOpenBayarGabungan(b.supplier_id, [b.id]);
+  document.getElementById('hs-bayar-gab-nominal').value = '';   // DP = nominal yang diketik sendiri, bukan otomatis seluruh sisa
+}
+function hsOpenQtyJadi() {
+  var listEl = document.getElementById('hs-jadi-list');
+  if (!_hsCurrentBonId || !listEl) return;
+  listEl.innerHTML = (_hsCurrentBonItems && _hsCurrentBonItems.length) ? _hsCurrentBonItems.map(function(it) {
+    var subNama = [];
+    if (it.varian_warna) subNama.push('varian: ' + it.varian_warna);
+    if (it.nama_supplier) subNama.push('supplier: ' + it.nama_supplier);
+    return '<div class="hs-detail-item-row" style="align-items:center" data-item-id="' + it.id + '" data-qty-pesan="' + it.qty + '">' +
+      '<div><div class="hs-detail-item-nama">' + _hsEsc(it.nama_internal || '—') + '</div>' +
+      (subNama.length ? '<div class="hs-detail-item-nama-sup">' + _hsEsc(subNama.join(' · ')) + '</div>' : '') +
+      '<div class="hs-detail-item-nama-sup">Dipesan ' + it.qty + ' ' + (it.satuan || '') + '</div></div>' +
+      '<input type="text" inputmode="numeric" class="hs-terima-qty-input hs-item-qty" placeholder="belum" value="' + (it.qty_jadi != null ? it.qty_jadi : '') + '">' +
+    '</div>';
+  }).join('') : '<div class="hs-empty" style="padding:10px 0">Tidak ada data barang.</div>';
+  hsOpenSheet('hs-sheet-jadi');
+}
+async function hsSimpanQtyJadi() {
+  var bonId = _hsCurrentBonId;
+  if (!bonId) return;
+  var rows = document.querySelectorAll('#hs-jadi-list [data-item-id]');
+  var updates = [];
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    var qtyPesan = Number(row.getAttribute('data-qty-pesan'));
+    var raw = String(row.querySelector('.hs-terima-qty-input').value).replace(/[^0-9.]/g, '');
+    var jadi = raw === '' ? null : Number(raw);
+    if (jadi !== null && jadi > qtyPesan) { alert('Qty jadi tidak boleh lebih dari qty dipesan (' + qtyPesan + ').'); return; }
+    updates.push({ id: parseInt(row.getAttribute('data-item-id'), 10), qty_jadi: jadi });
+  }
+  try {
+    for (var j = 0; j < updates.length; j++) {
+      await dbUpdate('hutang_bon_item', updates[j].id, { qty_jadi: updates[j].qty_jadi });
+      var local = _hsCurrentBonItems.find(function(x) { return x.id === updates[j].id; });
+      if (local) local.qty_jadi = updates[j].qty_jadi;
+    }
+    hsCloseSheet('hs-sheet-jadi');
+    await _hsPoSegarkan(_hsBonList.find(function(x) { return x.id === bonId; }));
+  } catch (e) { alert('Gagal simpan qty jadi: ' + (e.message || e)); }
 }
 
 function hsRestockQty(sku, val) {
@@ -1557,10 +1753,9 @@ function hsRenderPoList() {
   urut.sort();
   var h = '<div class="hs-table-wrap"><table class="hs-table"><thead><tr><th>Barang</th><th class="hs-table-num">Harga/pcs</th><th class="hs-table-num">Qty</th><th class="hs-table-num">Subtotal</th><th style="width:32px"></th></tr></thead><tbody>';
   urut.forEach(function(sup) {
-    var supObj = _hsSupplierList.find(function(x) { return (x.nama || '').toUpperCase() === sup; });
     var supAttr = sup.replace(/'/g, "\\'");
     h += '<tr><td colspan="2" style="font-weight:700">' + _hsEsc(sup) +
-      ' <button class="btn btn-sm btn-primary" style="margin-left:8px" onclick="hsPoBuatBon(\'' + supAttr + '\')">' + (supObj && supObj.is_reseller ? 'Buat Bon P.O' : 'Buat Bon') + '</button></td><td class="hs-table-num" style="font-weight:700" data-sup-qty="' + _hsEsc(sup) + '"></td><td class="hs-table-num" style="font-weight:700" data-sup-total="' + _hsEsc(sup) + '"></td><td></td></tr>';
+      ' <button class="btn btn-sm btn-primary" style="margin-left:8px" onclick="hsPoBuatBon(\'' + supAttr + '\')">' + 'Buat PO' + '</button></td><td class="hs-table-num" style="font-weight:700" data-sup-qty="' + _hsEsc(sup) + '"></td><td class="hs-table-num" style="font-weight:700" data-sup-total="' + _hsEsc(sup) + '"></td><td></td></tr>';
     grup[sup].forEach(function(x) {
       var skuAttr = x.sku.replace(/'/g, "\\'");
       h += '<tr><td>' + _hsEsc(x.katalog) + ' — ' + _hsEsc(x.varian) + '</td>' +
@@ -1739,29 +1934,30 @@ var _hsPoBonSkus = null;   // SKU Daftar PO yang ikut ke bon yang sedang dibuat;
 async function hsPoBuatBon(supNama) {
   var sup = _hsSupplierList.find(function(x) { return (x.nama || '').toUpperCase() === supNama; });
   if (!sup) { alert('Supplier ' + supNama + ' belum ada di Kelola Supplier.'); return; }
-  var mode = sup.is_reseller ? 'po' : 'dropship';
   var rows = [], skus = [], gagal = [];
   _hsPoList.filter(function(x) { return x.boss === supNama; }).forEach(function(x) {
     var p = _hsRestockProduk.find(function(q) { return (q.sku_variasi || q.sku || '').trim().toUpperCase() === x.sku; });
     var m = p ? _hsBarangMaster.find(function(b) { return String(b.supplier_id) === String(sup.id) && b.produk_id === p.id; }) : null;
-    var harga = m ? (mode === 'po' ? m.harga_po_per_lusin : m.harga_per_lusin) : 0;
+    var harga = m ? (m.harga_po_per_lusin || m.harga_per_lusin) : 0;   // harga P.O kalau ada, kalau tidak harga dropship
     if (!m || !harga || x.qty <= 0) { gagal.push(x.sku); return; }
     rows.push({ barang_id: m.id, katalog_produk: m.katalog_produk, varian_warna: m.varian_warna || '', nama_supplier: m.nama_supplier || '',
       nama_internal: m.katalog_produk, qty: x.qty, harga_per_lusin: harga });
     skus.push(x.sku);
   });
-  if (!rows.length) { alert('Tidak ada barang yang bisa dimasukkan ke bon: belum ada di Master Barang ' + supNama + ', Harga ' + (mode === 'po' ? 'P.O ' : '') + 'kosong, atau qty 0.\n' + gagal.join(', ')); return; }
+  if (!rows.length) { alert('Tidak ada barang yang bisa dimasukkan ke bon: belum ada di Master Barang ' + supNama + ', harga (P.O/Dropship) kosong, atau qty 0.\n' + gagal.join(', ')); return; }
   if (gagal.length && !(await zConfirm('Tidak ikut ke bon (belum ada di Master Barang ' + supNama + ', harga kosong, atau qty 0): ' + gagal.join(', ') + '. Lanjut dengan sisanya?', {title: 'Sebagian belum bisa', type: 'warn', ok: 'Lanjut'}))) return;
   hsOpenTambahBon();
   document.getElementById('hs-bon-supplier-select').value = sup.id;
   document.getElementById('hs-bon-supplier-baru').style.display = 'none';
   _hsCurrentBonSupplierId = sup.id;
-  _hsCurrentBonMode = mode;
-  var modeEl = document.querySelector('input[name="hs-bon-mode"][value="' + mode + '"]');
+  _hsCurrentBonMode = 'po';   // semua bon dari Daftar PO = PO sungguhan (hsSimpanBon memaksa mode 'po' lewat _hsPoBonSkus)
+  var modeEl = document.querySelector('input[name="hs-bon-mode"][value="po"]');
   if (modeEl) modeEl.checked = true;
   _hsItemRows = rows;
   _hsRenderItemRows();
   _hsUpdateBonFormBySupplier();
+  document.getElementById('hs-bon-form-title').textContent = 'Tambah PO';
+  document.getElementById('hs-bon-btn-simpan').textContent = 'Simpan PO';
   _hsPoBonSkus = skus;
 }
 
@@ -3572,6 +3768,9 @@ async function hsSimpanBon() {
     // mode_beli: reseller murni selalu 'po'; supplier dual-mode ikut toggle aktif;
     // dropship biasa selalu 'dropship'.
     var modeBeli = isPureReseller ? 'po' : (isDualMode ? _hsCurrentBonMode : 'dropship');
+    var bonLama = id ? _hsBonList.find(function(x) { return String(x.id) === String(id); }) : null;
+    if (!id && _hsPoBonSkus) modeBeli = 'po';                               // bon dari Daftar PO = PO sungguhan, apa pun flag suppliernya
+    else if (bonLama && bonLama.dari_po && bonLama.is_po) modeBeli = 'po';  // PO yang masih berjalan tetap PO saat diedit
 
     var bonData = {
       supplier_id: supplierId,
@@ -3593,7 +3792,7 @@ async function hsSimpanBon() {
       for (var i=0;i<oldItems.length;i++) { await dbDelete('hutang_bon_item', oldItems[i].id); }
     } else {
       bonData.status = 'belum_lunas';
-      if (_hsPoBonSkus) bonData.dari_po = true;   // bon yang lahir dari Daftar PO = PO, apa pun jenis suppliernya (tab PO)
+      if (modeBeli === 'po') bonData.po_tahap = 'dipesan';   // PO baru selalu mulai di tahap Dipesan
       bonData.is_po  = (modeBeli === 'po'); // PO (reseller ATAU dropship mode-PO) = belum diterima, butuh "Tandai Diterima"
       var newBon = await dbInsert('hutang_bon', bonData);
       bonId = newBon[0].id;
@@ -4392,6 +4591,7 @@ async function hsOpenDetailBon(bonId) {
     itemsWrap.innerHTML = '<div class="hs-empty">Gagal memuat barang.</div>';
   }
 
+  _hsRenderPoProgres(b);
   await _hsRenderRiwayatBayar(bonId);
   hsOpenSheet('hs-sheet-detail');
 }
@@ -4425,7 +4625,7 @@ function hsOpenTerimaBarang() {
     var subNama = [];
     if (it.varian_warna) subNama.push('varian: ' + it.varian_warna);
     if (it.nama_supplier) subNama.push('supplier: ' + it.nama_supplier);
-    var defaultQty = (it.qty_diterima != null) ? it.qty_diterima : it.qty;
+    var defaultQty = (it.qty_diterima != null) ? it.qty_diterima : ((it.qty_jadi != null && Number(it.qty_jadi) > 0) ? it.qty_jadi : it.qty);
     return '<div class="hs-detail-item-row" style="align-items:center" data-item-id="' + it.id + '" data-qty-pesan="' + it.qty + '">' +
       '<div><div class="hs-detail-item-nama">' + _hsEsc(namaTampil) + '</div>' +
       (subNama.length ? '<div class="hs-detail-item-nama-sup">' + _hsEsc(subNama.join(' · ')) + '</div>' : '') +
@@ -4540,9 +4740,9 @@ async function hsSimpanTerimaBarang() {
     // ditandai diterima lebih dari sekali (harusnya gak mungkin, tombolnya
     // ilang begitu is_po jadi false), tanggal PERTAMA yang kepakai gak akan
     // ketiban timpa krn kolom cuma diisi kalau masih null — aman.
-    await dbUpdate('hutang_bon', bonId, { is_po: false, tgl_diterima: tglDiterima });
+    await dbUpdate('hutang_bon', bonId, { is_po: false, tgl_diterima: tglDiterima, po_tahap: null });
     var b = _hsBonList.find(function(x){ return x.id===bonId; });
-    if (b) { b.is_po = false; b.tgl_diterima = tglDiterima; }
+    if (b) { b.is_po = false; b.tgl_diterima = tglDiterima; b.po_tahap = null; }
     // 26 Sep 2026: auto stock-in — lihat _hsAutoStockInFromBon()
     await _hsAutoStockInFromBon(bonId, b0 ? b0.supplier_id : null, tglDiterima, updates);
     document.getElementById('hs-detail-po-banner').style.display = 'none';
@@ -4907,6 +5107,8 @@ async function hsSimpanBayarGabungan() {
 
     hsCloseSheet('hs-sheet-bayar-gab');
     await loadHutangSupplier();
+    var detailOv = document.getElementById('hs-sheet-detail');
+    if (detailOv && detailOv.classList.contains('open') && _hsCurrentBonId) await hsOpenDetailBon(_hsCurrentBonId);   // DP / pelunasan langsung tampil di rincian PO
   } catch(e) {
     alert('Gagal simpan pembayaran: ' + e.message);
   }
