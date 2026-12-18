@@ -1015,7 +1015,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
     <div class="hs-picker-box">
       <button type="button" class="hs-picker-close" onclick="hsRestockTambahClose()" aria-label="Tutup"><i class="ti ti-x"></i></button>
       <div class="hs-picker-title">Tambah PO — Pilih SKU</div>
-      <input type="text" id="hs-rs-picker-search" class="hs-picker-search" placeholder="Cari SKU langsung, atau pilih Supplier → SKU Induk → Variasi" oninput="hsRestockTambahRender(this.value)">
+      <input type="text" id="hs-rs-picker-search" class="hs-picker-search" placeholder="Cari di semua SKU..." oninput="hsRestockTambahRender(this.value)">
       <div class="hs-picker-list" id="hs-rs-picker-list"></div>
     </div>
   </div>
@@ -1416,7 +1416,10 @@ function hsRenderPoList() {
   urut.sort();
   var h = '<div class="hs-table-wrap"><table class="hs-table"><thead><tr><th>Barang</th><th class="hs-table-num">Harga/pcs</th><th class="hs-table-num">Qty</th><th class="hs-table-num">Subtotal</th><th style="width:32px"></th></tr></thead><tbody>';
   urut.forEach(function(sup) {
-    h += '<tr><td colspan="3" style="font-weight:700">' + _hsEsc(sup) + '</td><td class="hs-table-num" style="font-weight:700" data-sup-total="' + _hsEsc(sup) + '"></td><td></td></tr>';
+    var supObj = _hsSupplierList.find(function(x) { return (x.nama || '').toUpperCase() === sup; });
+    var supAttr = sup.replace(/'/g, "\\'");
+    h += '<tr><td colspan="3" style="font-weight:700">' + _hsEsc(sup) +
+      ' <button class="btn btn-sm btn-primary" style="margin-left:8px" onclick="hsPoBuatBon(\'' + supAttr + '\')">' + (supObj && supObj.is_reseller ? 'Buat Bon P.O' : 'Buat Bon') + '</button></td><td class="hs-table-num" style="font-weight:700" data-sup-total="' + _hsEsc(sup) + '"></td><td></td></tr>';
     grup[sup].forEach(function(x) {
       var skuAttr = x.sku.replace(/'/g, "\\'");
       h += '<tr><td>' + _hsEsc(x.katalog) + ' — ' + _hsEsc(x.varian) + '</td>' +
@@ -1465,6 +1468,12 @@ function hsRestockTambahRender(q) {
   var ada = {};
   _hsRestockItems.forEach(function(x) { ada[x.sku] = true; });
   var semua = _hsRestockProduk.filter(function(p) { return (p.sku_variasi || p.sku || '').trim(); });
+  // Pencarian hanya di dalam tingkat yang sedang dibuka (supplier / SKU induk terpilih), bukan semua SKU.
+  var lingkup = semua;
+  if (_hsRsPick.sup)   lingkup = lingkup.filter(function(p) { return _hsRestockSupplierNama(p) === _hsRsPick.sup; });
+  if (_hsRsPick.induk) lingkup = lingkup.filter(function(p) { return (p.katalog || '—') === _hsRsPick.induk; });
+  var searchEl = document.getElementById('hs-rs-picker-search');
+  if (searchEl) searchEl.placeholder = 'Cari di ' + (_hsRsPick.induk || _hsRsPick.sup || 'semua SKU') + '...';
   listEl.innerHTML = '';
   function addRow(txt, onclick, active, back) {
     var el = document.createElement('div');
@@ -1480,7 +1489,7 @@ function hsRestockTambahRender(q) {
   }
   // Mengetik = cari langsung di semua SKU (jalan pintas, tidak perlu 3 langkah)
   if (q) {
-    var hit = semua.filter(function(p) {
+    var hit = lingkup.filter(function(p) {
       return ((p.sku_variasi || p.sku) + ' ' + (p.katalog || '') + ' ' + _hsRestockSupplierNama(p)).toLowerCase().indexOf(q) !== -1;
     });
     if (!hit.length) listEl.innerHTML = '<div class="hs-picker-empty">Tidak ada SKU yang cocok</div>';
@@ -1527,6 +1536,37 @@ function hsRestockTambahPilih(produkId) {
   }
   hsRenderRestockList();
   hsRestockTab('po');
+}
+
+// ── Daftar PO → Bon (tahap 2, 18 Des 2026): buka form Tambah Bon terisi dari Daftar PO satu supplier. ──
+var _hsPoBonSkus = null;   // SKU Daftar PO yang ikut ke bon yang sedang dibuat; dibuang dari Daftar PO setelah bon tersimpan
+async function hsPoBuatBon(supNama) {
+  var sup = _hsSupplierList.find(function(x) { return (x.nama || '').toUpperCase() === supNama; });
+  if (!sup) { alert('Supplier ' + supNama + ' belum ada di Kelola Supplier.'); return; }
+  var mode = sup.is_reseller ? 'po' : 'dropship';
+  var rows = [], skus = [], gagal = [];
+  _hsPoList.filter(function(x) { return x.boss === supNama; }).forEach(function(x) {
+    var p = _hsRestockProduk.find(function(q) { return (q.sku_variasi || q.sku || '').trim().toUpperCase() === x.sku; });
+    var m = p ? _hsBarangMaster.find(function(b) { return String(b.supplier_id) === String(sup.id) && b.produk_id === p.id; }) : null;
+    var harga = m ? (mode === 'po' ? m.harga_po_per_lusin : m.harga_per_lusin) : 0;
+    if (!m || !harga || x.qty <= 0) { gagal.push(x.sku); return; }
+    rows.push({ barang_id: m.id, katalog_produk: m.katalog_produk, varian_warna: m.varian_warna || '', nama_supplier: m.nama_supplier || '',
+      nama_internal: m.katalog_produk, qty: x.qty, harga_per_lusin: harga });
+    skus.push(x.sku);
+  });
+  if (!rows.length) { alert('Tidak ada barang yang bisa dimasukkan ke bon: belum ada di Master Barang ' + supNama + ', Harga ' + (mode === 'po' ? 'P.O ' : '') + 'kosong, atau qty 0.\n' + gagal.join(', ')); return; }
+  if (gagal.length && !(await zConfirm('Tidak ikut ke bon (belum ada di Master Barang ' + supNama + ', harga kosong, atau qty 0): ' + gagal.join(', ') + '. Lanjut dengan sisanya?', {title: 'Sebagian belum bisa', type: 'warn', ok: 'Lanjut'}))) return;
+  hsOpenTambahBon();
+  document.getElementById('hs-bon-supplier-select').value = sup.id;
+  document.getElementById('hs-bon-supplier-baru').style.display = 'none';
+  _hsCurrentBonSupplierId = sup.id;
+  _hsCurrentBonMode = mode;
+  var modeEl = document.querySelector('input[name="hs-bon-mode"][value="' + mode + '"]');
+  if (modeEl) modeEl.checked = true;
+  _hsItemRows = rows;
+  _hsRenderItemRows();
+  _hsUpdateBonFormBySupplier();
+  _hsPoBonSkus = skus;
 }
 
 function hsRestockToggle(sku, checked) {
@@ -3035,6 +3075,7 @@ function _hsBlankItemRow() {
 }
 
 function hsOpenTambahBon() {
+  _hsPoBonSkus = null;
   document.getElementById('hs-bon-form-title').textContent = 'Tambah Bon';
   document.getElementById('hs-bon-id').value = '';
   document.getElementById('hs-bon-btn-hapus').style.display = 'none';
@@ -3329,6 +3370,14 @@ async function hsSimpanBon() {
       });
     }
 
+    if (!id && _hsPoBonSkus) {   // bon dari Daftar PO tersimpan → barangnya keluar dari Daftar PO
+      var sudah = _hsPoBonSkus;
+      _hsPoList = _hsPoList.filter(function(x) { return sudah.indexOf(x.sku) === -1; });
+      _hsPoBonSkus = null;
+      _hsPoSave();
+      hsRenderRestockList();
+      hsRenderPoList();
+    }
     hsCloseSheet('hs-sheet-bon');
     await loadHutangSupplier();
   } catch(e) {
