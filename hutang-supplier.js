@@ -926,7 +926,8 @@ document.getElementById('page-hutang-supplier').innerHTML = `
       </div>
       <div style="font-size:12px;color:var(--ink3);margin:2px 0 10px;line-height:1.6">
         Copy dari Excel lalu paste di bawah.<br>
-        Urutan kolom: <b>SKU Variasi → SKU Supplier → SKU Variasi Supplier → Supplier → Harga per Lusin → Harga PO per Lusin</b><br>
+        <span style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:0">Urutan kolom: <b>SKU Variasi → SKU Supplier → SKU Variasi Supplier → Supplier → Harga per Lusin → Harga PO per Lusin</b></span>
+        <button type="button" class="btn btn-sm" id="hs-btn-salin-header-paste" onclick="hsSalinHeaderPaste()"><i class="ti ti-copy"></i> Salin</button></span>
         <b>SKU Variasi</b> (kolom ke-1) harus PERSIS sama kayak SKU di Kelola Produk (mis. <code>Turtleneck_HITAM-M</code>) — dari situ SKU Induk/katalog otomatis kebaca, gak perlu diketik terpisah lagi. Baris yang gak ketemu matchnya bakal ditandai ⚠ dan DILEWATIN pas disimpan (gak ke-import ngasal).<br>
         <b>SKU Supplier</b> = nama model di sisi supplier (mis. "TALI TENGAH"), <b>SKU Variasi Supplier</b> = versi spesifik per varian (mis. "Tali Tengah_Hitam") — dua-duanya bebas ketik, boleh dikosongin.<br>
         Kolom Supplier per baris opsional — kalau kosong, pakai Supplier default di atas. Nama Supplier yang belum ada otomatis dibikin baru.<br>
@@ -4866,6 +4867,22 @@ function hsOnPasteSupplierSelectChange() {
   _hsSyncPasteSupplierTrigger();
 }
 
+// Salin header kolom (dipisah tab) → tempel di A1 spreadsheet, tiap kolom masuk 1 sel.
+function hsSalinHeaderPaste() {
+  var teks = ['SKU Variasi', 'SKU Supplier', 'SKU Variasi Supplier', 'Supplier', 'Harga per Lusin', 'Harga PO per Lusin'].join('\t');
+  var btn = document.getElementById('hs-btn-salin-header-paste');
+  function ok() { if (!btn) return; btn.innerHTML = '<i class="ti ti-check"></i> Tersalin'; setTimeout(function() { btn.innerHTML = '<i class="ti ti-copy"></i> Salin'; }, 1500); }
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = teks; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); ok(); } catch (e) { alert('Gagal menyalin'); }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(teks).then(ok, fallback);
+  else fallback();
+}
+
 function hsParsePasteBarang() {
   var raw = document.getElementById('hs-paste-area').value.trim();
   if (!raw) { alert('Paste data dulu!'); return; }
@@ -4906,7 +4923,7 @@ function hsParsePasteBarang() {
       hargaPo       = null;
     }
 
-    if (!skuVariasi) return;
+    if (!skuVariasi || skuVariasi.toUpperCase() === 'SKU VARIASI') return;   // baris header hasil salin dilewati
 
     // 7 Sep 2026: SKU Variasi WAJIB match persis (case-insensitive) ke
     // produk.sku_variasi asli — gantiin cara lama (ketik bebas SKU
