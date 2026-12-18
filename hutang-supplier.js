@@ -1121,7 +1121,6 @@ function _hsSisaBon(bon) {
 var _hsRestockItems     = [];
 var _hsPoList = [];   // Daftar PO: pesanan yang sedang disusun {sku,katalog,varian,boss,qty,harga_pcs,harga_sumber} — tersimpan di Supabase (hutang_po_draft), sama di semua perangkat
 var _hsPoDb      = {};    // sku → {id, qty}: salinan baris database, untuk menghitung selisih saat sinkron
-var _hsPoDbOk    = true;  // false = tabel hutang_po_draft belum ada (jalankan zenoot-po-draft.sql)
 var _hsPoDirty   = false;
 var _hsPoTimer   = null;
 var _hsPoQueue   = Promise.resolve();
@@ -1134,8 +1133,7 @@ async function _hsPoMuat() {
       _hsPoDb[r.sku] = { id: r.id, qty: r.qty };
       return { sku: r.sku, katalog: r.katalog, varian: r.varian, boss: r.boss, qty: r.qty, harga_pcs: parseFloat(r.harga_pcs) || 0, harga_sumber: r.harga_sumber };
     });
-    _hsPoDbOk = true;
-  } catch (e) { _hsPoDbOk = false; console.warn('[hutang] Daftar PO tidak termuat:', e); }
+  } catch (e) { alert('Daftar PO gagal dibaca dari database: ' + (e.message || e)); }
 }
 function _hsPoSave() {
   _hsPoDirty = true;
@@ -1148,7 +1146,6 @@ function _hsPoFlush() {
   return _hsPoQueue;
 }
 async function _hsPoSync() {
-  if (!_hsPoDbOk) { alert('Daftar PO belum tersimpan: tabel hutang_po_draft belum ada di Supabase. Jalankan zenoot-po-draft.sql dulu.'); return; }
   try {
     var ada = {};
     for (var i = 0; i < _hsPoList.length; i++) {
