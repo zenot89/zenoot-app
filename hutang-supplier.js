@@ -1015,7 +1015,10 @@ document.getElementById('page-hutang-supplier').innerHTML = `
     <div class="hs-picker-box" style="max-width:400px;height:78vh;max-height:640px">
       <button type="button" class="hs-picker-close" onclick="hsRestockTambahClose()" aria-label="Tutup"><i class="ti ti-x"></i></button>
       <div class="hs-picker-title">Tambah PO — Pilih SKU</div>
-      <input type="text" id="hs-rs-picker-search" class="hs-picker-search" autocomplete="off" placeholder="Cari di semua SKU..." oninput="hsRestockTambahRender(this.value)">
+      <div style="position:relative;flex:none;display:flex;flex-direction:column">
+        <input type="text" id="hs-rs-picker-search" class="hs-picker-search" autocomplete="off" style="padding-right:34px" placeholder="Cari di semua SKU..." oninput="hsRestockTambahRender(this.value)">
+        <button type="button" id="hs-rs-picker-clear" onclick="hsRestockTambahCari('')" aria-label="Hapus pencarian" style="display:none;position:absolute;right:22px;top:9px;width:22px;height:22px;border:none;border-radius:50%;background:var(--ink4);color:var(--ink3);font-size:13px;cursor:pointer;padding:0;align-items:center;justify-content:center"><i class="ti ti-x"></i></button>
+      </div>
       <div class="hs-picker-list" id="hs-rs-picker-list" style="flex:1 1 0"></div>
       <div id="hs-rs-picker-pesan" style="flex:none;max-height:36%;overflow-y:auto;border-top:1px solid var(--ink4);padding:8px 16px"></div>
       <div style="flex:none;padding:8px 16px 14px"><button type="button" class="btn btn-primary btn-sm" style="width:100%" onclick="hsRestockTambahClose()">Selesai</button></div>
@@ -1467,7 +1470,14 @@ function hsRestockTambahNav(sup, induk) {
   if (searchEl) searchEl.value = '';
   hsRestockTambahRender('');
 }
+function hsRestockTambahCari(q) {
+  var searchEl = document.getElementById('hs-rs-picker-search');
+  if (searchEl) { searchEl.value = q; searchEl.focus({ preventScroll: true }); }
+  hsRestockTambahRender(q);
+}
 function hsRestockTambahRender(q) {
+  var clr = document.getElementById('hs-rs-picker-clear');
+  if (clr) clr.style.display = q ? 'flex' : 'none';
   var listEl = document.getElementById('hs-rs-picker-list');
   if (!listEl) return;
   q = (q || '').toLowerCase().trim();
