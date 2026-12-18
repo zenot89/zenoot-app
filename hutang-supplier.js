@@ -1011,6 +1011,15 @@ document.getElementById('page-hutang-supplier').innerHTML = `
     </div>
   </div>
 
+  <!-- ── RINCIAN GRUP SUPPLIER di Jurnal Re-Stock: daftar bon per tanggal milik satu supplier ── -->
+  <div class="hs-picker-overlay" id="hs-bongrp-overlay" onclick="if(event.target===this) hsBonGrupClose()">
+    <div class="hs-picker-box" style="max-width:520px;height:78vh;max-height:640px">
+      <button type="button" class="hs-picker-close" onclick="hsBonGrupClose()" aria-label="Tutup"><i class="ti ti-x"></i></button>
+      <div class="hs-picker-title" id="hs-bongrp-title"></div>
+      <div class="hs-picker-list" id="hs-bongrp-list" style="flex:1 1 0;padding:2px 12px 14px"></div>
+    </div>
+  </div>
+
   <!-- ── PICKER: TAMBAH PO DI RE STOCK — semua SKU produk (bukan cuma rekomendasi) ── -->
   <div class="hs-picker-overlay" id="hs-rs-picker-overlay" onclick="if(event.target===this) hsRestockTambahClose()">
     <div class="hs-picker-box" style="max-width:400px;height:78vh;max-height:640px">
@@ -2427,6 +2436,57 @@ async function hsBuildAndDeliverBonPDF(supplierId, logoDataUrl) {
 }
 
 // ─── BON LIST ─────────────────────────────────────────────────
+function hsOpenBonGrup(supplierId) {
+  var sup = _hsSupplierList.find(function(x) { return x.id === supplierId; });
+  var bons = _hsBonList.filter(function(b) { return b.supplier_id === supplierId && b.status !== 'lunas'; })
+    .sort(function(a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)); });
+  document.getElementById('hs-bongrp-title').textContent = (sup ? sup.nama : '—') + ' · ' + bons.length + ' bon';
+  document.getElementById('hs-bongrp-list').innerHTML = bons.map(function(b) { return _hsBonCardHtml(b, 'hsBonGrupBuka(' + b.id + ')'); }).join('');
+  document.getElementById('hs-bongrp-overlay').classList.add('open');
+}
+function hsBonGrupClose() {
+  var ov = document.getElementById('hs-bongrp-overlay');
+  if (ov) ov.classList.remove('open');
+}
+function hsBonGrupBuka(bonId) {
+  hsBonGrupClose();
+  hsOpenDetailBon(bonId);
+}
+
+// Kartu satu bon (dipakai di rincian grup supplier). klik = JS yang dijalankan saat kartu ditekan.
+function _hsBonCardHtml(b, klik) {
+    var supplier = _hsSupplierList.find(function(s){ return s.id===b.supplier_id; });
+    var namaSup  = supplier ? supplier.nama : '—';
+    var st = _hsSisaBon(b);
+    var pct = b.total > 0 ? Math.round((st.bayar / b.total) * 100) : 0;
+    pct = Math.max(0, Math.min(100, pct));
+
+    var badgeCls = 'hs-badge-belum', badgeTxt = 'Belum Lunas';
+    if (b.status === 'lunas' || st.sisa <= 0) { badgeCls = 'hs-badge-lunas'; badgeTxt = 'Lunas'; }
+    else if (b.is_po) { badgeCls = 'hs-badge-po'; badgeTxt = st.bayar > 0 ? 'PO · DP' : 'PO'; }
+    else if (st.bayar > 0) { badgeCls = 'hs-badge-cicil'; badgeTxt = 'Dicicil'; }
+
+    var warnN = _hsBonTanpaHarga[b.id] || 0;   // 3 Okt 2026: jumlah barang berharga Rp0 di bon ini
+    if (warnN && st.sisa <= 0 && b.status !== 'lunas') { badgeCls = 'hs-badge-belum'; badgeTxt = 'Harga belum ada'; }
+
+    var donutColor = (badgeCls === 'hs-badge-lunas') ? 'var(--ok)' : (badgeCls === 'hs-badge-cicil' ? 'var(--warn)' : (badgeCls === 'hs-badge-po' ? 'var(--info)' : 'var(--danger)'));
+
+    return '<div class="hs-bon-card" data-id="' + b.id + '" onclick="' + klik + '">' +
+      '<div class="hs-donut" style="--pct:' + pct + ';--donut-color:' + donutColor + '"><span>' + pct + '%</span></div>' +
+      '<div class="hs-bon-main">' +
+        '<div class="hs-bon-top"><div class="hs-bon-nama-wrap"><div class="hs-bon-nama">' + _hsEsc(namaSup) + '</div>' + (_hsNamaHari(b.tanggal) ? '<span class="hs-bon-hari">' + _hsNamaHari(b.tanggal) + '</span>' : '') + (_hsBonIsOtomatis(b) ? '<span class="hs-bon-info" title="Otomatis dari penjualan" onclick="event.stopPropagation();hsBonInfoOtomatis(this)">?</span>' : '') + '</div><div class="hs-bon-badge ' + badgeCls + '">' + badgeTxt + '</div></div>' +
+        '<div class="hs-bon-sub">' + _hsFmtTgl(b.tanggal) + _hsBonNotaLabel(b) + ' · Total ' + fmtRpFull(b.total) + '</div>' +
+        (function() {
+          var ti = _hsBonIsOtomatis(b) ? _hsBonTrxInfo[b.no_nota] : null;
+          var sisaH = st.sisa > 0 ? '<div class="hs-bon-sisa">Sisa ' + fmtRpFull(st.sisa) + '</div>' : '';
+          if (!ti) return sisaH;
+          return '<div class="hs-bon-bottom">' + sisaH + '<div class="hs-bon-trx">' + ti.trx + ' TRX · QTY ' + ti.qty + ' PCS</div></div>';
+        })() +
+        (warnN ? '<div class="hs-bon-sisa" style="color:var(--warn)">⚠ ' + warnN + ' barang belum ada harga — total belum lengkap</div>' : '') +
+      '</div>' +
+    '</div>';
+}
+
 function hsRenderBonList() {
   var el = document.getElementById('hs-bon-list');
   if (!el) return;
@@ -2446,35 +2506,27 @@ function hsRenderBonList() {
     return;
   }
 
-  el.innerHTML = list.map(function(b) {
-    var supplier = _hsSupplierList.find(function(s){ return s.id===b.supplier_id; });
-    var namaSup  = supplier ? supplier.nama : '—';
+  // Jurnal Re-Stock dikelompokkan PER SUPPLIER: satu kartu per supplier; tanggal-tanggal bon ada di rincian saat diklik (hsOpenBonGrup).
+  var grup = {}, urut = [];
+  list.forEach(function(b) {
+    var g = grup[b.supplier_id];
+    if (!g) { g = grup[b.supplier_id] = { id: b.supplier_id, n: 0, total: 0, bayar: 0, sisa: 0, poBelum: 0, terbaru: '' }; urut.push(g); }
     var st = _hsSisaBon(b);
-    var pct = b.total > 0 ? Math.round((st.bayar / b.total) * 100) : 0;
-    pct = Math.max(0, Math.min(100, pct));
-
-    var badgeCls = 'hs-badge-belum', badgeTxt = 'Belum Lunas';
-    if (b.status === 'lunas' || st.sisa <= 0) { badgeCls = 'hs-badge-lunas'; badgeTxt = 'Lunas'; }
-    else if (b.is_po) { badgeCls = 'hs-badge-po'; badgeTxt = st.bayar > 0 ? 'PO · DP' : 'PO'; }
-    else if (st.bayar > 0) { badgeCls = 'hs-badge-cicil'; badgeTxt = 'Dicicil'; }
-
-    var warnN = _hsBonTanpaHarga[b.id] || 0;   // 3 Okt 2026: jumlah barang berharga Rp0 di bon ini
-    if (warnN && st.sisa <= 0 && b.status !== 'lunas') { badgeCls = 'hs-badge-belum'; badgeTxt = 'Harga belum ada'; }
-
-    var donutColor = (badgeCls === 'hs-badge-lunas') ? 'var(--ok)' : (badgeCls === 'hs-badge-cicil' ? 'var(--warn)' : (badgeCls === 'hs-badge-po' ? 'var(--info)' : 'var(--danger)'));
-
-    return '<div class="hs-bon-card" data-id="' + b.id + '" onclick="hsOpenDetailBon(' + b.id + ')">' +
-      '<div class="hs-donut" style="--pct:' + pct + ';--donut-color:' + donutColor + '"><span>' + pct + '%</span></div>' +
+    g.n++; g.total += b.total || 0; g.bayar += st.bayar; g.sisa += Math.max(0, st.sisa);
+    if (b.is_po) g.poBelum++;
+    if (String(b.tanggal) > g.terbaru) g.terbaru = String(b.tanggal);
+  });
+  urut.sort(function(x, y) { return y.terbaru.localeCompare(x.terbaru); });
+  el.innerHTML = urut.map(function(g) {
+    var sup = _hsSupplierList.find(function(x) { return x.id === g.id; });
+    var pct = g.total > 0 ? Math.max(0, Math.min(100, Math.round(g.bayar / g.total * 100))) : 0;
+    var cicil = g.bayar > 0;
+    return '<div class="hs-bon-card" onclick="hsOpenBonGrup(' + (g.id === null || g.id === undefined ? 'null' : g.id) + ')">' +
+      '<div class="hs-donut" style="--pct:' + pct + ';--donut-color:' + (cicil ? 'var(--warn)' : 'var(--danger)') + '"><span>' + pct + '%</span></div>' +
       '<div class="hs-bon-main">' +
-        '<div class="hs-bon-top"><div class="hs-bon-nama-wrap"><div class="hs-bon-nama">' + _hsEsc(namaSup) + '</div>' + (_hsNamaHari(b.tanggal) ? '<span class="hs-bon-hari">' + _hsNamaHari(b.tanggal) + '</span>' : '') + (_hsBonIsOtomatis(b) ? '<span class="hs-bon-info" title="Otomatis dari penjualan" onclick="event.stopPropagation();hsBonInfoOtomatis(this)">?</span>' : '') + '</div><div class="hs-bon-badge ' + badgeCls + '">' + badgeTxt + '</div></div>' +
-        '<div class="hs-bon-sub">' + _hsFmtTgl(b.tanggal) + _hsBonNotaLabel(b) + ' · Total ' + fmtRpFull(b.total) + '</div>' +
-        (function() {
-          var ti = _hsBonIsOtomatis(b) ? _hsBonTrxInfo[b.no_nota] : null;
-          var sisaH = st.sisa > 0 ? '<div class="hs-bon-sisa">Sisa ' + fmtRpFull(st.sisa) + '</div>' : '';
-          if (!ti) return sisaH;
-          return '<div class="hs-bon-bottom">' + sisaH + '<div class="hs-bon-trx">' + ti.trx + ' TRX · QTY ' + ti.qty + ' PCS</div></div>';
-        })() +
-        (warnN ? '<div class="hs-bon-sisa" style="color:var(--warn)">⚠ ' + warnN + ' barang belum ada harga — total belum lengkap</div>' : '') +
+        '<div class="hs-bon-top"><div class="hs-bon-nama-wrap"><div class="hs-bon-nama">' + _hsEsc(sup ? sup.nama : '—') + '</div></div><div class="hs-bon-badge ' + (cicil ? 'hs-badge-cicil' : 'hs-badge-belum') + '">' + g.n + ' bon</div></div>' +
+        '<div class="hs-bon-sub">Terakhir ' + _hsFmtTgl(g.terbaru) + ' · Total ' + fmtRpFull(g.total) + (g.poBelum ? ' · ' + g.poBelum + ' PO belum diterima' : '') + '</div>' +
+        '<div class="hs-bon-sisa">Sisa ' + fmtRpFull(g.sisa) + '</div>' +
       '</div>' +
     '</div>';
   }).join('');
