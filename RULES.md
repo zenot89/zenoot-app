@@ -149,6 +149,8 @@ Ada 3 repo GitHub terpisah, jangan sampai file ketuker:
 
 - **Paste Massal Master Barang = perbarui bila sudah ada (17 Des 2026, `hsSimpanPasteBarang`)**: baris dengan supplier + SKU yang sama (atau barang lama tanpa link yang `varian_warna`-nya sama dengan SKU) DIPERBARUI, bukan ditambah dobel; sel yang dikosongkan di paste tidak menimpa nilai lama; link produk ikut terisi. Dipakai untuk melengkapi SKU Supplier / SKU Variasi Supplier / Harga PO.
 
+- **Picker + PO bertingkat (18 Des 2026)**: Supplier → SKU Induk (katalog) → SKU Variasi, dengan baris `‹` untuk kembali. Mengetik di kolom cari = cari langsung di semua SKU (jalan pintas).
+
 ## Belum kelar / open issue
 
 - Sistem Re-Stock ada 2 versi gak sinkron: restock.js (baca produk.boss langsung, semua supplier) vs hutang-supplier.js tab Re Stock (filter Reseller/PO doang, prioritas link hutang_barang). SKU sama bisa beda status/boss di 2 tempat. User minta di-skip dulu, dipikirin ulang arahnya (satuin sistem / bikin gate keliatan di UI).

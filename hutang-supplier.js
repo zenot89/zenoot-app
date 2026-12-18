@@ -1008,7 +1008,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
     <div class="hs-picker-box">
       <button type="button" class="hs-picker-close" onclick="hsRestockTambahClose()" aria-label="Tutup"><i class="ti ti-x"></i></button>
       <div class="hs-picker-title">Tambah PO — Pilih SKU</div>
-      <input type="text" id="hs-rs-picker-search" class="hs-picker-search" placeholder="Cari SKU / katalog / supplier..." oninput="hsRestockTambahRender(this.value)">
+      <input type="text" id="hs-rs-picker-search" class="hs-picker-search" placeholder="Cari SKU langsung, atau pilih Supplier → SKU Induk → Variasi" oninput="hsRestockTambahRender(this.value)">
       <div class="hs-picker-list" id="hs-rs-picker-list"></div>
     </div>
   </div>
@@ -1373,10 +1373,12 @@ function hsRestockHapus(sku) {
 }
 
 // + PO: tambah SKU apa pun dari produk ke daftar Re Stock (di luar rekomendasi), qty awal 1 dan bebas diubah.
+var _hsRsPick = { sup: null, induk: null };   // langkah picker: Supplier → SKU Induk → SKU Variasi
 function hsRestockTambahOpen() {
   var overlay = document.getElementById('hs-rs-picker-overlay');
   var searchEl = document.getElementById('hs-rs-picker-search');
   if (searchEl) searchEl.value = '';
+  _hsRsPick = { sup: null, induk: null };
   hsRestockTambahRender('');
   if (overlay) overlay.classList.add('open');
   setTimeout(function() { if (searchEl) searchEl.focus({ preventScroll: true }); }, 60);
@@ -1388,7 +1390,13 @@ function hsRestockTambahClose() {
 function _hsRestockSupplierNama(p) {
   var hb = _hsRestockHbByProduk[p.id];
   var sup = hb && hb.supplier_id ? _hsSupplierList.find(function(x) { return x.id === hb.supplier_id; }) : null;
-  return sup ? sup.nama : (p.boss || '');
+  return (sup ? sup.nama : (p.boss || '')) || '—';
+}
+function hsRestockTambahNav(sup, induk) {
+  _hsRsPick = { sup: sup, induk: induk };
+  var searchEl = document.getElementById('hs-rs-picker-search');
+  if (searchEl) searchEl.value = '';
+  hsRestockTambahRender('');
 }
 function hsRestockTambahRender(q) {
   var listEl = document.getElementById('hs-rs-picker-list');
@@ -1396,21 +1404,49 @@ function hsRestockTambahRender(q) {
   q = (q || '').toLowerCase().trim();
   var ada = {};
   _hsRestockItems.forEach(function(x) { ada[x.sku] = true; });
-  var rows = _hsRestockProduk.filter(function(p) {
-    var sku = (p.sku_variasi || p.sku || '').trim();
-    return sku && (!q || (sku + ' ' + (p.katalog || '') + ' ' + _hsRestockSupplierNama(p)).toLowerCase().indexOf(q) !== -1);
-  });
-  if (!rows.length) { listEl.innerHTML = '<div class="hs-picker-empty">Tidak ada SKU yang cocok</div>'; return; }
+  var semua = _hsRestockProduk.filter(function(p) { return (p.sku_variasi || p.sku || '').trim(); });
   listEl.innerHTML = '';
-  rows.forEach(function(p) {
-    var sku = (p.sku_variasi || p.sku).trim().toUpperCase();
+  function addRow(txt, onclick, active, back) {
     var el = document.createElement('div');
-    el.className = 'hs-picker-item' + (ada[sku] ? ' active' : '');
-    var sup = _hsRestockSupplierNama(p);
-    el.textContent = sku + (sup ? ' · ' + sup : '') + (ada[sku] ? ' ✓' : '');
-    el.onclick = function() { hsRestockTambahPilih(p.id); };
+    el.className = 'hs-picker-item' + (active ? ' active' : '');
+    if (back) el.style.fontWeight = '700';
+    el.textContent = txt;
+    el.onclick = onclick;
     listEl.appendChild(el);
-  });
+  }
+  function addVariasi(p) {
+    var sku = (p.sku_variasi || p.sku).trim().toUpperCase();
+    addRow(sku + (_hsRsPick.sup ? '' : ' · ' + _hsRestockSupplierNama(p)) + (ada[sku] ? ' ✓' : ''), function() { hsRestockTambahPilih(p.id); }, ada[sku]);
+  }
+  // Mengetik = cari langsung di semua SKU (jalan pintas, tidak perlu 3 langkah)
+  if (q) {
+    var hit = semua.filter(function(p) {
+      return ((p.sku_variasi || p.sku) + ' ' + (p.katalog || '') + ' ' + _hsRestockSupplierNama(p)).toLowerCase().indexOf(q) !== -1;
+    });
+    if (!hit.length) listEl.innerHTML = '<div class="hs-picker-empty">Tidak ada SKU yang cocok</div>';
+    hit.forEach(function(p) { addVariasi(p); });
+    return;
+  }
+  var perSup = {};
+  semua.forEach(function(p) { var k = _hsRestockSupplierNama(p); (perSup[k] = perSup[k] || []).push(p); });
+  if (!_hsRsPick.sup) {
+    Object.keys(perSup).sort().forEach(function(k) {
+      addRow(k + ' (' + perSup[k].length + ' SKU)', function() { hsRestockTambahNav(k, null); });
+    });
+    return;
+  }
+  var dalamSup = perSup[_hsRsPick.sup] || [];
+  if (!_hsRsPick.induk) {
+    addRow('‹ ' + _hsRsPick.sup, function() { hsRestockTambahNav(null, null); }, false, true);
+    var perInduk = {};
+    dalamSup.forEach(function(p) { var k = p.katalog || '—'; (perInduk[k] = perInduk[k] || []).push(p); });
+    Object.keys(perInduk).sort().forEach(function(k) {
+      addRow(k + ' (' + perInduk[k].length + ' varian)', function() { hsRestockTambahNav(_hsRsPick.sup, k); });
+    });
+    return;
+  }
+  addRow('‹ ' + _hsRsPick.sup + ' › ' + _hsRsPick.induk, function() { hsRestockTambahNav(_hsRsPick.sup, null); }, false, true);
+  dalamSup.filter(function(p) { return (p.katalog || '—') === _hsRsPick.induk; }).forEach(addVariasi);
 }
 function hsRestockTambahPilih(produkId) {
   var p = _hsRestockProduk.find(function(x) { return x.id === produkId; });
