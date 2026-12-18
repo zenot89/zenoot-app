@@ -1549,7 +1549,7 @@ function hsRenderPoList() {
   var host = document.getElementById('hs-rs-po');
   if (!host) return;
   if (!_hsPoList.length) {
-    host.innerHTML = '<div class="hs-empty" style="padding:24px 0">Belum ada PO. Centang barang di tab Saran, atau tekan + PO untuk memilih SKU sendiri.</div>';
+    host.innerHTML = '<div class="hs-empty" style="padding:24px 0">Belum ada PO. Centang barang di tab Saran, atau tekan + PO untuk memilih SKU sendiri. PO yang sudah dijadikan bon dilacak di tab PO.</div>';
     return;
   }
   var grup = {}, urut = [];
@@ -3562,6 +3562,7 @@ async function hsSimpanBon() {
   if (!validItems.length) { alert('Pilih minimal 1 barang dari Master Barang, isi qty-nya!'); return; }
 
   var total = validItems.reduce(function(s,r){ return s + _hsRowSubtotal(r); }, 0);
+  var keTabPo = false;
 
   try {
     var supplierId  = await _hsResolveSupplierId('hs-bon-supplier-select', 'hs-bon-supplier-baru');
@@ -3621,9 +3622,12 @@ async function hsSimpanBon() {
       _hsPoSave();
       hsRenderRestockList();
       hsRenderPoList();
+      _hsPoFilter = 'jalan';
+      keTabPo = true;
     }
     hsCloseSheet('hs-sheet-bon');
     await loadHutangSupplier();
+    if (keTabPo) hsSwitchView('po');   // PO yang baru dibuat langsung terlihat di tab PO
   } catch(e) {
     alert('Gagal simpan: ' + e.message);
   }
