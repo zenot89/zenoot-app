@@ -1577,16 +1577,17 @@ function hsRestockTambahPesan() {
   var el = document.getElementById('hs-rs-picker-pesan');
   if (!el) return;
   if (!_hsPoList.length) { el.innerHTML = '<div style="font-size:12px;color:var(--ink3)">Belum ada yang dipesan.</div>'; return; }
-  var total = 0;
+  var total = 0, totalPcs = 0;
   var h = '<div style="font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">Sudah dipesan (' + _hsPoList.length + ')</div>';
   _hsPoList.forEach(function(x) {
     total += Math.round(x.harga_pcs * x.qty);
+    totalPcs += x.qty;
     var skuAttr = x.sku.replace(/'/g, "\\'");
     h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;padding:3px 0">' +
       '<span>' + _hsEsc(x.sku) + ' · ' + _hsEsc(x.boss) + '</span>' +
       '<span style="white-space:nowrap">' + x.qty + ' pcs <i class="ti ti-x" style="cursor:pointer;color:var(--danger);margin-left:6px" onclick="hsRestockTambahHapus(\'' + skuAttr + '\')"></i></span></div>';
   });
-  h += '<div style="font-size:13px;font-weight:700;padding-top:4px;border-top:1px dashed var(--ink4);margin-top:4px;display:flex;justify-content:space-between"><span>Total</span><span>' + fmtRpFull(total) + '</span></div>';
+  h += '<div style="font-size:13px;font-weight:700;padding-top:4px;border-top:1px dashed var(--ink4);margin-top:4px;display:flex;justify-content:space-between"><span>Total</span><span>' + fmtRpFull(total) + ' · ' + totalPcs + ' pcs</span></div>';
   el.innerHTML = h;
 }
 function hsRestockTambahHapus(sku) {
