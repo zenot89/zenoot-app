@@ -639,20 +639,11 @@ function statusBadgeDash(sisa) {
   return '<span class="badge badge-ok">Aman</span>';
 }
 
-// ─── LOCAL DATE HELPER (WIB-safe, bukan UTC) ─────────────────
-// new Date().toISOString() selalu UTC → salah di WIB jam 00-06
-// Gunakan _localDateStr() untuk tanggal lokal yang benar
-function _localDateStr(d) {
-  const dt = d || new Date();
-  const y  = dt.getFullYear();
-  const m  = String(dt.getMonth()+1).padStart(2,'0');
-  const dd = String(dt.getDate()).padStart(2,'0');
-  return y + '-' + m + '-' + dd;
-}
+// ─── LOCAL DATE HELPER: pakai tglLokal() dari app.js (WIB-safe, bukan UTC) ───
 function _localDateOffset(daysBack) {
   const d = new Date();
   d.setDate(d.getDate() - daysBack);
-  return _localDateStr(d);
+  return tglLokal(d);
 }
 
 // ─── TARGET ──────────────────────────────────────────────────
@@ -694,7 +685,7 @@ var _TP_BLN_FULL = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Ag
 var _tp = { open: false, view: 'list', hov: null, calY: 0, calM: 0, bYear: 0, rStart: null, rEnd: null };
 
 function _tpP2(n) { return String(n).padStart(2, '0'); }
-function _tpAddDays(ds, n) { var q = String(ds).split('-'); return _localDateStr(new Date(+q[0], +q[1] - 1, +q[2] + n)); }
+function _tpAddDays(ds, n) { var q = String(ds).split('-'); return tglLokal(new Date(+q[0], +q[1] - 1, +q[2] + n)); }
 function _tpFmt(ds) {                       // 'YYYY-MM-DD' → '5 Okt' (+tahun kalau bukan tahun ini)
   var q = String(ds).split('-');
   if (q.length < 3) return '';
@@ -733,11 +724,11 @@ function _tpRowInWeek(r, w) {
   var tgl = String(r.tanggal || '').slice(0, 10);
   if (!tgl) return false;
   var key = tgl + 'T' + String(r.waktu || '00:00').slice(0, 5);
-  return key > (_localDateStr(w.prevCutoff) + 'T' + _tpHHMM(w.prevCutoff)) && key <= (_localDateStr(w.cutoff) + 'T' + _tpHHMM(w.cutoff));
+  return key > (tglLokal(w.prevCutoff) + 'T' + _tpHHMM(w.prevCutoff)) && key <= (tglLokal(w.cutoff) + 'T' + _tpHHMM(w.cutoff));
 }
 function _tpTglChart(r, R) {
   var tgl = String(r.tanggal || '').slice(0, 10);
-  if (R.week && tgl === _localDateStr(R.week.prevCutoff)) return _tpAddDays(tgl, 1);   // Sabtu lewat cutoff → hari Minggu berikutnya
+  if (R.week && tgl === tglLokal(R.week.prevCutoff)) return _tpAddDays(tgl, 1);   // Sabtu lewat cutoff → hari Minggu berikutnya
   return tgl;
 }
 function _tpWeekOff(p) {
@@ -754,13 +745,13 @@ function _tpRange(p) {
   var s = String(p), m, off = _tpWeekOff(p);
   if (off !== null) {
     var w = _tpWeek(off);
-    var a = _localDateStr(w.start), b = _localDateStr(new Date(w.start.getFullYear(), w.start.getMonth(), w.start.getDate() + 6));
-    return { start: a, end: b, week: w, qStart: _localDateStr(w.prevCutoff), qEnd: _localDateStr(w.cutoff) };
+    var a = tglLokal(w.start), b = tglLokal(new Date(w.start.getFullYear(), w.start.getMonth(), w.start.getDate() + 6));
+    return { start: a, end: b, week: w, qStart: tglLokal(w.prevCutoff), qEnd: tglLokal(w.cutoff) };
   }
   if ((m = /^hari:(\d{4}-\d{2}-\d{2})$/.exec(s))) return { start: m[1], end: m[1], hourly: true, qStart: m[1], qEnd: m[1] };
   if ((m = /^bln:(\d{4})-(\d{2})$/.exec(s))) {
     var y = +m[1], mo = +m[2];
-    var a2 = m[1] + '-' + m[2] + '-01', b2 = _localDateStr(new Date(y, mo, 0));
+    var a2 = m[1] + '-' + m[2] + '-01', b2 = tglLokal(new Date(y, mo, 0));
     return { start: a2, end: b2, qStart: a2, qEnd: b2 };
   }
   if ((m = /^thn:(\d{4})$/.exec(s))) return { start: m[1] + '-01-01', end: m[1] + '-12-31', qStart: m[1] + '-01-01', qEnd: m[1] + '-12-31' };
@@ -788,7 +779,7 @@ function _trenchLabel(p) {
   return s;
 }
 function _tpWeekText(off) {
-  var w = _tpWeek(off), a = _localDateStr(w.start), b = _localDateStr(new Date(w.start.getFullYear(), w.start.getMonth(), w.start.getDate() + 6));
+  var w = _tpWeek(off), a = tglLokal(w.start), b = tglLokal(new Date(w.start.getFullYear(), w.start.getMonth(), w.start.getDate() + 6));
   var pa = a.split('-'), pb = b.split('-');
   return (pa[0] === pb[0] && pa[1] === pb[1]) ? (parseInt(pa[2], 10) + '–' + _tpFmt(b)) : (_tpFmt(a) + '–' + _tpFmt(b));
 }
@@ -804,7 +795,7 @@ function _tpLeftActive(k) {
   return s === k;
 }
 function _tpPresetBulanLalu() { var n = new Date(); var d = new Date(n.getFullYear(), n.getMonth() - 1, 1); return 'bln:' + d.getFullYear() + '-' + _tpP2(d.getMonth() + 1); }
-function _tpPresetTiga() { var n = new Date(); return 'rng:' + _localDateStr(new Date(n.getFullYear(), n.getMonth() - 2, 1)) + '~' + _localDateStr(n); }
+function _tpPresetTiga() { var n = new Date(); return 'rng:' + tglLokal(new Date(n.getFullYear(), n.getMonth() - 2, 1)) + '~' + tglLokal(n); }
 function _tpVal(k) { return (k !== '' && !isNaN(k)) ? Number(k) : k; }
 
 function _tpLeftHtml() {
@@ -850,7 +841,7 @@ function _tpCalHtml(kind) {
   var now = new Date(), y = _tp.calY, m = _tp.calM;
   if (!y) { y = now.getFullYear(); m = now.getMonth(); _tp.calY = y; _tp.calM = m; }
   var startDow = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate();
-  var todayStr = _localDateStr(now), isWeek = (kind === 'minggu'), isRange = (kind === 'rentang');
+  var todayStr = tglLokal(now), isWeek = (kind === 'minggu'), isRange = (kind === 'rentang');
   var s = String(_trenchPeriod);
   var selHari = /^hari:/.test(s) ? s.slice(5) : '';
   var st = _tp.rStart, en = _tp.rEnd;
@@ -865,8 +856,8 @@ function _tpCalHtml(kind) {
     var base = _tpMingguIni(now).start, selOff = _tpWeekOff(_trenchPeriod);
     var total = Math.ceil((startDow + dim) / 7) * 7;
     for (var i = 0; i < total; i++) {
-      var dt = new Date(y, m, 1 - startDow + i), ds = _localDateStr(dt), dow = dt.getDay();
-      var wsd = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - dow), ws = _localDateStr(wsd);
+      var dt = new Date(y, m, 1 - startDow + i), ds = tglLokal(dt), dow = dt.getDay();
+      var wsd = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - dow), ws = tglLokal(wsd);
       var off = Math.round((wsd.getTime() - base.getTime()) / 86400000 / 7);
       var c = 'tp-day wk' + (dt.getMonth() !== m ? ' out' : '') + (ds === todayStr ? ' today' : '') + (off > 0 ? ' dis' : '')
             + (selOff !== null && off === selOff ? ' sel-wk' : '') + (dow === 0 ? ' wk-first' : '') + (dow === 6 ? ' wk-last' : '');
@@ -1126,7 +1117,7 @@ function _tpRenderChart(jpData, canvas, tooltip) {
     for (var h = 0; h < 24; h++) { keys.push(_tpP2(h)); labels.push(_tpP2(h) + ':00'); }
     keyOf = function(r) { return String(r.waktu || '00:00').slice(0, 2); };
   } else {
-    var today = _localDateStr(), end = R.end > today ? today : R.end;
+    var today = tglLokal(), end = R.end > today ? today : R.end;
     for (var d = R.start; d <= end && keys.length < 400; d = _tpAddDays(d, 1)) { keys.push(d); labels.push(d.slice(8, 10) + '/' + d.slice(5, 7)); }
     keyOf = function(r) { return _tpTglChart(r, R); };
   }
@@ -1341,13 +1332,13 @@ async function trenchApply() {
     // mode baru: batas bawah gte + batas atas lt (hari berikutnya) — aman utk kolom bertipe date maupun timestamp
     filter = '&tanggal=gte.' + _R.qStart + '&tanggal=lt.' + _tpAddDays(_R.qEnd, 1) + '&order=tanggal.desc';
   } else if (_trenchPeriod === 1) {
-    filter = '&tanggal=gte.' + _localDateStr() + '&order=tanggal.desc';
+    filter = '&tanggal=gte.' + tglLokal() + '&order=tanggal.desc';
   } else if (_trenchPeriod === 'kemarin') {
     var y = new Date(); y.setDate(y.getDate()-1);
-    var yStr = _localDateStr(y);
+    var yStr = tglLokal(y);
     filter = '&tanggal=gte.' + yStr + '&tanggal=lte.' + yStr + '&order=tanggal.desc';
   } else if (_trenchPeriod === 'bulan') {
-    var bulanStr = _localDateStr(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+    var bulanStr = tglLokal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
     filter = '&tanggal=gte.' + bulanStr + '&order=tanggal.desc';
   } else if (typeof _trenchPeriod === 'number') {
     filter = '&tanggal=gte.' + _localDateOffset(_trenchPeriod) + '&order=tanggal.desc';
@@ -1418,7 +1409,7 @@ function _renderAlerts(stokData, saldo) {
 
 // ─── CHART HARI INI (per jam) ────────────────────────────────
 function _renderChartHariIni(jpData, canvas, tooltip) {
-  const todayStr = _localDateStr(); // FIX: pakai lokal WIB bukan UTC
+  const todayStr = tglLokal(); // FIX: pakai lokal WIB bukan UTC
   const labels = [], totals = [];
 
   // FIX: loop 0-23 saja (jam 24 tidak valid)
@@ -1513,7 +1504,7 @@ function _renderChartHariIni(jpData, canvas, tooltip) {
 function _renderChartKemarin(jpData, canvas, tooltip) {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  const yStr = _localDateStr(yesterday);
+  const yStr = tglLokal(yesterday);
   const labels = [], totals = [];
 
   for (let h = 0; h <= 23; h++) {
@@ -1633,7 +1624,7 @@ function _renderChartPenjualan(jpData) {
   for (let i = periodDays - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    const key = _localDateStr(d); // FIX: pakai lokal WIB bukan UTC
+    const key = tglLokal(d); // FIX: pakai lokal WIB bukan UTC
     dates.push(key);
     labels.push(String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0'));
     const dayTotal = jpData
@@ -1819,7 +1810,7 @@ var _BOSS_BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','No
 
 function _bossRentang(k) {
   var now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), dow = now.getDay();
-  var L = function(dt) { return _localDateStr(dt); };
+  var L = function(dt) { return tglLokal(dt); };
   if (k.indexOf('bulan:') === 0) {
     var q = k.slice(6).split('-'), by = +q[0], bm = +q[1] - 1;
     return { a: L(new Date(by, bm, 1)), b: L(new Date(by, bm + 1, 0)) };
@@ -1849,15 +1840,15 @@ async function _bossRowsRange(a, b) {
 
 // Rentang pembanding untuk tren: periode yang sedang berjalan dibandingkan dengan periode sebelumnya di jumlah hari yang sama.
 function _bossRentangPrev(k, R) {
-  var today = _localDateStr(new Date());
+  var today = tglLokal(new Date());
   var bEf = R.b < today ? R.b : today;
   var n = Math.round((new Date(bEf + 'T00:00:00') - new Date(R.a + 'T00:00:00')) / 86400000) + 1;
   if (n < 1) return null;   // periode di masa depan: tidak ada pembanding
   var a2, maxB;
   if (k === 'bulan_ini' || k.indexOf('bulan:') === 0) {
     var d = new Date(R.a + 'T00:00:00');
-    a2 = _localDateStr(new Date(d.getFullYear(), d.getMonth() - 1, 1));
-    maxB = _localDateStr(new Date(d.getFullYear(), d.getMonth(), 0));
+    a2 = tglLokal(new Date(d.getFullYear(), d.getMonth() - 1, 1));
+    maxB = tglLokal(new Date(d.getFullYear(), d.getMonth(), 0));
   } else {
     var sh = k === 'ld30' ? n : 7;
     a2 = _tpAddDays(R.a, -sh);
@@ -2611,7 +2602,7 @@ function _renderAktivitas(jpData, jurnalData) {
 // ─── MAIN LOAD ────────────────────────────────────────────────
 async function loadDashboard() {
   try {
-    const today    = _localDateStr(); // FIX: WIB bukan UTC
+    const today    = tglLokal(); // FIX: WIB bukan UTC
     const todayYM  = today.slice(0,7);
 
     const _dsSupMap = await zDsLoadSuppliers();   // status dropship per produk (supabase.js)
@@ -2832,7 +2823,7 @@ async function loadDashboard() {
 
     // ─ Beban & Laba Bersih ─────────────────────────────────────
     // kasAkunMap sudah tersedia dari Promise.all di atas (_dashKasAkunMap)
-    const bulanIniStr = new Date().toISOString().slice(0, 7); // 'YYYY-MM'
+    const bulanIniStr = tglLokal().slice(0, 7); // 'YYYY-MM'
     const kasAkunMap  = _dashKasAkunMap; // reuse, tidak perlu fetch ulang
 
     // Hitung realisasi aktual dari jurnal (untuk teks kecil saja)
@@ -3097,7 +3088,7 @@ async function loadDashboard() {
     const _supplierRows = [];
     const _supNamaById = {};   // id → nama supplier, dipakai Performa Supplier (_renderBoss)
     try {
-      const nextStart = _localDateStr(new Date(Number(bulanIniStr.slice(0, 4)), Number(bulanIniStr.slice(5, 7)), 1));
+      const nextStart = tglLokal(new Date(Number(bulanIniStr.slice(0, 4)), Number(bulanIniStr.slice(5, 7)), 1));
       const [supRows2, bonOpen, payBulan] = await Promise.all([
         dbGet('hutang_supplier', '').catch(() => []),
         dbGet('hutang_bon', '&or=(status.is.null,status.neq.lunas)').catch(() => []),
@@ -3953,7 +3944,7 @@ function _zdKasAddDays(s, n) {
   var d = _zdKasParse(s);
   if (!d) return null;
   d.setDate(d.getDate() + n);
-  return _localDateStr(d);
+  return tglLokal(d);
 }
 function _zdKasDiffDays(a, b) {   // b − a (hari)
   var da = _zdKasParse(a), db = _zdKasParse(b);
@@ -3964,7 +3955,7 @@ function _zdKasSabtuOnOrAfter(s) {   // Sabtu pertama pada/setelah tanggal s
   var d = _zdKasParse(s);
   if (!d) return null;
   d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
-  return _localDateStr(d);
+  return tglLokal(d);
 }
 function _zdKasTglPendek(s) {
   var d = _zdKasParse(s);
@@ -4028,7 +4019,7 @@ function _zdKasCicilan(hutangRows, akunMap, jr, today, horizon) {
       var base = new Date(tY, tM - 1 + off, 1, 12, 0, 0);
       if (tahunan && (base.getMonth() + 1) !== bln) continue;
       var hari = Math.min(tgl, new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate());
-      var ymStr = _localDateStr(base).slice(0, 7);
+      var ymStr = tglLokal(base).slice(0, 7);
       var due = ymStr + '-' + String(hari).padStart(2, '0');
       if (due > horizon) continue;                                    // hanya yang jatuh tempo dalam jendela
       var paid = akun ? (bayarBln[akun.id + '|' + ymStr] || 0) : 0;
@@ -4069,7 +4060,7 @@ function _zdKasOperasional(anggaranRows, akunMap, jr, ym) {
 
 async function _zdKasHitung() {
   var C       = ZD_KAS_CFG;
-  var today   = _localDateStr();
+  var today   = tglLokal();
   var horizon = _zdKasAddDays(today, C.horizonHari);
   var winFrom = _zdKasAddDays(today, -C.trackerWindow);
   var sabtuIni = _zdKasSabtuOnOrAfter(today);

@@ -1153,7 +1153,7 @@ function cpOpenJurnalForm(id) {
   document.getElementById('cp-jrn-del-btn').style.display = id ? '' : 'none';
 
   var row = id ? _cpJurnal.find(function(j) { return j.id == id; }) : null;
-  document.getElementById('cp-jrn-tanggal').value = row ? row.tanggal : new Date().toISOString().slice(0, 10);
+  document.getElementById('cp-jrn-tanggal').value = row ? row.tanggal : tglLokal();
   document.getElementById('cp-jrn-qty').value = row ? row.qty_pcs : '';
   document.getElementById('cp-jrn-berat-aktual').value = (row && row.berat_aktual_gram != null) ? row.berat_aktual_gram : '';
 

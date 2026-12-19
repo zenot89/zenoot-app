@@ -154,19 +154,19 @@ async function loadRestock() {
     const today = new Date();
     const d14   = new Date(today);
     d14.setDate(d14.getDate() - 13);
-    const dari  = d14.toISOString().slice(0, 10);
+    const dari  = tglLokal(d14);
 
     const d7 = new Date(today);
     d7.setDate(d7.getDate() - 6);
-    const dari7 = d7.toISOString().slice(0, 10);
+    const dari7 = tglLokal(d7);
 
     const isKritisMode = window._restockFilterKritis === true;
     window._restockFilterKritis = false;
 
     const tgl30 = new Date(today); tgl30.setDate(tgl30.getDate() - 30);
     const tgl90 = new Date(today); tgl90.setDate(tgl90.getDate() - 90);
-    const dari30 = tgl30.toISOString().slice(0, 10);
-    const dari90 = tgl90.toISOString().slice(0, 10);
+    const dari30 = tglLokal(tgl30);
+    const dari90 = tglLokal(tgl90);
 
     const [penjualan, produkSemua, supplierAll, stokData, jurnalAllData, jurnal30Data, jurnal90Data] = await Promise.all([
       dbGet('jurnal_penjualan', '&or=(order_status.neq.CANCELLED,order_status.is.null)&tanggal=gte.' + dari + '&order=tanggal.desc'),

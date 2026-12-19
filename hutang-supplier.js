@@ -1228,9 +1228,9 @@ async function hsLoadRestockPO() {
   try {
     var today  = new Date();
     var d14    = new Date(today); d14.setDate(d14.getDate() - 13);
-    var dari14 = d14.toISOString().slice(0, 10);
+    var dari14 = tglLokal(d14);
     var d7     = new Date(today); d7.setDate(d7.getDate() - 6);
-    var dari7  = d7.toISOString().slice(0, 10);
+    var dari7  = tglLokal(d7);
 
     await _hsPoMuat();   // Daftar PO (database) ikut dimuat supaya centang di tab Saran benar
     var [penjualan14, produkAll, stokData, jurnalAll, kasAkun, jurnalKas, barangAll] = await Promise.all([
@@ -1490,11 +1490,6 @@ function hsPoFilterSet(f) { _hsPoFilter = f; hsRenderPoTab(); }
 function _hsPoLunas(b) { return b.status === 'lunas' || _hsSisaBon(b).sisa <= 0; }
 function _hsPoTuntas(b) { return !b.is_po && _hsPoLunas(b); }
 function _hsPoTahapOf(b) { return b.is_po ? (b.po_tahap || 'dipesan') : 'diterima'; }
-// Tanggal HARI INI menurut jam perangkat. toISOString() itu UTC → antara 00:00–07:00 WIB hasilnya mundur sehari.
-function _hsHariIni() {
-  var d = new Date();
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
 function _hsTglPendek(iso) {
   if (!iso) return '';
   var d = new Date(iso + 'T00:00:00');
@@ -1509,7 +1504,7 @@ function _hsPoEstTxt(b, panjang) {
   var d = new Date(b.tanggal + 'T00:00:00');
   d.setDate(d.getDate() + lt);
   var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  var telat = Math.round((new Date(_hsHariIni() + 'T00:00:00') - d) / 86400000);
+  var telat = Math.round((new Date(tglLokal() + 'T00:00:00') - d) / 86400000);
   return 'Est. diterima ' + _hsTglPendek(iso) + (panjang ? ' (lead time ' + lt + ' hari)' : '') + (telat > 0 ? ' · lewat ' + telat + ' hari' : '');
 }
 function _hsPoQtyAdd(c, it) {
@@ -1613,7 +1608,7 @@ function _hsRenderPoProgres(b) {
   if (b.is_po) {
     var maju = tahap === 'dipesan' ? ['dikerjakan', 'Mulai Dikerjakan', 'ti-tool'] : (tahap === 'dikerjakan' ? ['selesai', 'Tandai Selesai', 'ti-circle-check'] : null);
     if (maju) {
-      aksi += '<div class="hs-row-2" style="gap:8px;align-items:stretch;margin-bottom:8px"><div class="hs-form-group" style="margin-bottom:0"><input type="date" id="hs-po-prog-tgl" value="' + _hsHariIni() + '"></div>' +
+      aksi += '<div class="hs-row-2" style="gap:8px;align-items:stretch;margin-bottom:8px"><div class="hs-form-group" style="margin-bottom:0"><input type="date" id="hs-po-prog-tgl" value="' + tglLokal() + '"></div>' +
         '<button class="hs-btn-pill hs-btn-primary" style="justify-content:center" onclick="hsPoMajuTahap(\'' + maju[0] + '\')"><i class="ti ' + maju[2] + '"></i> ' + maju[1] + '</button></div>';
     } else {
       aksi += '<div style="font-size:12px;color:var(--ink3);margin-bottom:8px">Barang sudah selesai dikerjakan. Catat penerimaannya lewat "Barang Diterima" di bawah.</div>';
@@ -1637,7 +1632,7 @@ async function hsPoMajuTahap(baru) {
   var b = _hsBonList.find(function(x) { return x.id === _hsCurrentBonId; });
   if (!b || !b.is_po) return;
   var tglEl = document.getElementById('hs-po-prog-tgl');
-  var tgl = (tglEl && tglEl.value) ? tglEl.value : _hsHariIni();
+  var tgl = (tglEl && tglEl.value) ? tglEl.value : tglLokal();
   if (tgl < b.tanggal && !(await zConfirm('Tanggal (' + tgl + ') lebih awal dari tanggal PO (' + b.tanggal + '). Yakin lanjut?', { title: 'Tanggal janggal', type: 'warn', ok: 'Yakin, lanjut' }))) return;
   var payload = { po_tahap: baru };
   payload[baru === 'dikerjakan' ? 'tgl_dikerjakan' : 'tgl_selesai'] = tgl;
@@ -3534,7 +3529,7 @@ function hsOpenTambahBon() {
   _hsCurrentBonMode = 'dropship';
   var modeDropshipEl = document.querySelector('input[name="hs-bon-mode"][value="dropship"]');
   if (modeDropshipEl) modeDropshipEl.checked = true;
-  document.getElementById('hs-bon-tanggal').value = _hsHariIni();
+  document.getElementById('hs-bon-tanggal').value = tglLokal();
   document.getElementById('hs-bon-no-nota').value = '';
   _hsItemRows = [_hsBlankItemRow()];
   _hsRenderItemRows();
@@ -4550,7 +4545,7 @@ async function hsOpenDetailBon(bonId) {
   if (poBanner) poBanner.style.display = needsTglDiterima ? 'block' : 'none';
   if (needsTglDiterima) {
     var tglDiterimaInput = document.getElementById('hs-detail-tgl-diterima');
-    if (tglDiterimaInput) tglDiterimaInput.value = _hsHariIni();
+    if (tglDiterimaInput) tglDiterimaInput.value = tglLokal();
   }
   // Tombol Edit (#hs-detail-edit-btn) sekarang PERMANEN di header sheet ini,
   // gak dicek/di-toggle berdasarkan is_po lagi — berlaku sama buat semua
@@ -4702,7 +4697,7 @@ async function hsSimpanTerimaBarang() {
   // Lead Time supplier (_hsLeadTimeForSupplier, itungannya tgl_diterima -
   // tanggal bon) jadi keliatan lebih lama dari yang sebenarnya.
   var tglInput = document.getElementById('hs-detail-tgl-diterima');
-  var tglDiterima = (tglInput && tglInput.value) ? tglInput.value : _hsHariIni();
+  var tglDiterima = (tglInput && tglInput.value) ? tglInput.value : tglLokal();
   if (b0 && b0.tanggal && tglDiterima < b0.tanggal) {
     if (!(await zConfirm('Tanggal diterima (' + tglDiterima + ') lebih awal dari tanggal bon (' + b0.tanggal + '). Yakin lanjut?', {title: 'Tanggal terima janggal', type: 'warn', ok: 'Yakin, lanjut'}))) return;
   }
@@ -5049,7 +5044,7 @@ function hsOpenBayarGabungan(supplierId, bonIds) {
   _hsResetAkunTrigger('hs-bayar-gab-akun-kredit-label');
   document.getElementById('hs-bayar-gab-nominal').value = totalSisa > 0 ? totalSisa.toLocaleString('id-ID') : '';
   idrInput('hs-bayar-gab-nominal');
-  document.getElementById('hs-bayar-gab-tanggal').value = _hsHariIni();
+  document.getElementById('hs-bayar-gab-tanggal').value = tglLokal();
   document.getElementById('hs-bayar-gab-catatan').value = '';
 
   hsOpenSheet('hs-sheet-bayar-gab');

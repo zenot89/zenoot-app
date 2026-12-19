@@ -405,6 +405,13 @@ function hideModal(id) {
 
 // ─── GLOBAL FORMAT RUPIAH ─────────────────────────────────────
 // Format full: Rp1.200.000 (tidak pakai jt/rb)
+// Tanggal (YYYY-MM-DD) menurut jam PERANGKAT. JANGAN d.toISOString().slice(0,10): itu UTC → mundur sehari antara 00:00–07:00 WIB,
+// dan new Date(y, m+1, 0) (akhir bulan) jadi tanggal sebelumnya. tglLokal() = hari ini, tglLokal(d) = tanggal Date d.
+function tglLokal(d) {
+  d = d || new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 function fmtRpFull(v) {
   if (!v && v !== 0) return '—';
   v = Math.round(Number(v));

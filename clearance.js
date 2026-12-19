@@ -106,14 +106,14 @@ async function loadClearance() {
     const today = new Date();
     const d14   = new Date(today);
     d14.setDate(d14.getDate() - 13);
-    const dari14 = d14.toISOString().slice(0, 10);
+    const dari14 = tglLokal(d14);
 
     const tgl7  = new Date(); tgl7.setDate(tgl7.getDate() - 7);
     const tgl30 = new Date(); tgl30.setDate(tgl30.getDate() - 30);
     const tgl90 = new Date(); tgl90.setDate(tgl90.getDate() - 90);
-    const tgl7Str  = tgl7.toISOString().slice(0, 10);
-    const tgl30Str = tgl30.toISOString().slice(0, 10);
-    const tgl90Str = tgl90.toISOString().slice(0, 10);
+    const tgl7Str  = tglLokal(tgl7);
+    const tgl30Str = tglLokal(tgl30);
+    const tgl90Str = tglLokal(tgl90);
 
     const [produkAll, stokRaw, jpAllRaw, jp14Raw, jp7Raw, jp30Raw, jp90Raw] = await Promise.all([
       dbGet('produk', '&order=katalog.asc'),

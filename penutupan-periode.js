@@ -1011,7 +1011,7 @@ async function _ppAutoSnapshotBulanLegacy(ym) {
   var now = new Date();
   await dbInsert('penutupan_periode', {
     periode:          data.periode,
-    tanggal_tutup:    now.toISOString().split('T')[0],
+    tanggal_tutup:    tglLokal(now),
     total_pendapatan: data.total_pendapatan,
     total_beban:      data.total_beban,
     laba_rugi:        data.laba_rugi,
@@ -1024,7 +1024,7 @@ async function _ppAutoSnapshotBulanLegacy(ym) {
     net_worth:        data.net_worth,
     catatan:          null,
   });
-  data.tanggal_tutup = now.toISOString().split('T')[0];
+  data.tanggal_tutup = tglLokal(now);
   return data;
 }
 
@@ -1128,7 +1128,7 @@ async function ppPerbarui() {
 
     var existing = await dbGet('penutupan_periode', '&periode=eq.' + ymLalu).catch(function() { return []; });
     var payload = {
-      periode: data.periode, tanggal_tutup: now.toISOString().split('T')[0],
+      periode: data.periode, tanggal_tutup: tglLokal(now),
       total_pendapatan: data.total_pendapatan, total_beban: data.total_beban,
       laba_rugi: data.laba_rugi, total_aset: 0, total_kewajiban: data.total_kewajiban,
       total_modal: 0, total_kas: data.total_kas, nilai_stok: data.nilai_stok,

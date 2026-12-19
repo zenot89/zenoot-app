@@ -3296,7 +3296,7 @@ function _jpRenderDelta(curRows) {
 // ─── LAST CHANNEL MEMORY — reset jam 00.00 ───────────────────
 function _jpGetLastChannel() {
   try {
-    var today = new Date().toISOString().slice(0,10);
+    var today = tglLokal();
     var saved = localStorage.getItem('jp_last_channel');
     if (!saved) return null;
     var obj = JSON.parse(saved);
@@ -3306,7 +3306,7 @@ function _jpGetLastChannel() {
 }
 function _jpSaveLastChannel(val, label) {
   try {
-    var today = new Date().toISOString().slice(0,10);
+    var today = tglLokal();
     localStorage.setItem('jp_last_channel', JSON.stringify({ date: today, val: val, label: label }));
   } catch(e) {}
 }

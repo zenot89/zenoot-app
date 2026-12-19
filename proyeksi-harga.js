@@ -722,7 +722,7 @@
       var firstDay = new Date(y, m, 1).getDay();
       var offset = (firstDay + 6) % 7;
       var daysInMonth = new Date(y, m+1, 0).getDate();
-      var today = new Date().toISOString().slice(0,10);
+      var today = tglLokal();
 
       var html = '';
       ['Sen','Sel','Rab','Kam','Jum','Sab','Min'].forEach(function(d){
@@ -783,7 +783,7 @@
         _calViewYear  = y;
         _calViewMonth = m;
         var awal  = y+'-'+_calPad(m+1)+'-01';
-        var akhir = new Date(y, m+1, 0).toISOString().slice(0,10);
+        var akhir = tglLokal(new Date(y, m+1, 0));
         _calPickStart = awal;
         _calPickEnd   = akhir;
         _rekapSetPeriode(awal, akhir);
@@ -833,7 +833,7 @@
           if (!_rekapTglAwal) {
             var now3 = new Date(), y3 = now3.getFullYear(), m3 = now3.getMonth();
             _calPickStart = y3+'-'+_calPad(m3+1)+'-01';
-            _calPickEnd   = new Date(y3,m3+1,0).toISOString().slice(0,10);
+            _calPickEnd   = tglLokal(new Date(y3,m3+1,0));
             _rekapSetPeriode(_calPickStart, _calPickEnd);
           } else {
             _calPickStart = _rekapTglAwal;
@@ -900,14 +900,14 @@
             var a2, b2;
             if (sc === 'bln') {
               a2 = y2+'-'+_calPad(m2+1)+'-01';
-              b2 = new Date(y2,m2+1,0).toISOString().slice(0,10);
+              b2 = tglLokal(new Date(y2,m2+1,0));
             } else if (sc === 'blnlalu') {
               var pm2 = m2===0?11:m2-1, py2 = m2===0?y2-1:y2;
               a2 = py2+'-'+_calPad(pm2+1)+'-01';
-              b2 = new Date(py2,pm2+1,0).toISOString().slice(0,10);
+              b2 = tglLokal(new Date(py2,pm2+1,0));
             } else {
-              b2 = new Date(y2,m2+1,0).toISOString().slice(0,10);
-              a2 = new Date(y2,m2-2,1).toISOString().slice(0,10);
+              b2 = tglLokal(new Date(y2,m2+1,0));
+              a2 = tglLokal(new Date(y2,m2-2,1));
             }
             _calSetShortcutActive(sc);
             _calApplyRange(a2, b2);
@@ -1002,7 +1002,7 @@
       if (!_rekapParsed) return;
       var tid = state.tokoId;
       if (!tid) return;
-      var tglAwal  = _rekapTglAwal  || new Date().toISOString().slice(0,10);
+      var tglAwal  = _rekapTglAwal  || tglLokal();
       var tglAkhir = _rekapTglAkhir || tglAwal;
       var saveBtn  = document.getElementById('ph-rekap-save-btn');
       if (saveBtn) { saveBtn.disabled=true; saveBtn.textContent='Menyimpan...'; }

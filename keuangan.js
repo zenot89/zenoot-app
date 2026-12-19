@@ -2148,7 +2148,7 @@ async function _keuRenderArusKasImpl() {
   // Bulan ini
   const now    = new Date();
   const bulanStr = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-  const ymStr    = now.toISOString().slice(0, 7); // "2026-05"
+  const ymStr    = tglLokal(now).slice(0, 7); // "2026-05"
   const el = id => document.getElementById(id);
   if (el('ak-bulan-rincian')) el('ak-bulan-rincian').textContent = bulanStr;
   if (el('ak-bulan-label'))   el('ak-bulan-label').textContent   = bulanStr;
@@ -2355,7 +2355,7 @@ function keuCloseCicilan() {
 
 async function fcLoad() {
   const fmt = v => fmtRpFull(Number(v)||0);
-  const today = new Date().toISOString().slice(0,10);
+  const today = tglLokal();
   const ym    = today.slice(0,7);
   const dayOfMonth = Math.max(1, new Date().getDate());
 
