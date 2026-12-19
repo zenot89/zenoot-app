@@ -758,6 +758,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
           </div>
         </div>
 
+        <div id="hs-detail-view-toggle" style="display:none;gap:6px;margin-bottom:10px"></div>
         <div id="hs-detail-rincian"></div>
 
         <div class="hs-detail-section-title">Barang</div>
@@ -4501,6 +4502,130 @@ function _hsRenderRincianBon(items) {
   el.innerHTML = '<div class="hs-detail-section-title">Rincian</div><div id="hs-detail-rincian-list">' + rows + '</div>';
 }
 
+// ─── TAMPILAN BARANG PER VARIAN SUPPLIER / PER SIZE di rincian bon (19 Des 2026) ────
+// Supplier 1 size (mis. RH Turtleneck: M dan XL satu harga) menjualnya sebagai SATU item per warna. Jadi item bon dikelompokkan per
+// varian supplier = hutang_barang.sku_variasi_supplier (lewat barang_id), ukuran di belakangnya dibuang; kalau kosong, dari
+// varian_warna tanpa ukuran. Hanya tampilan: data item, stok, dan picker Barang Diterima/Qty Jadi tetap per SKU (per size).
+// Tombol Per Varian | Per Size hanya muncul kalau pengelompokan memang menggabungkan baris; kalau tidak, tampilan lama apa adanya.
+var _hsBarangView = 'varian';   // 'varian' | 'size'
+function _hsTanpaUkuran(v) {
+  var t = String(v || '').trim();
+  var m = t.match(/^(.*?)[-\s]+([^-\s]+)$/);
+  return (m && m[1] && _HS_UKURAN_RE.test(m[2])) ? m[1] : t;
+}
+function _hsVarianSupplier(it) {
+  var mb = it.barang_id ? _hsBarangMaster.find(function(x) { return x.id === it.barang_id; }) : null;
+  return _hsTanpaUkuran((mb && mb.sku_variasi_supplier) || it.varian_warna || it.nama_internal) || '—';
+}
+function _hsKelompokVarian(items, denganHarga) {
+  var groups = {}, order = [];
+  items.forEach(function(it) {
+    var kat = String(it.nama_internal || '—');
+    var label = _hsVarianSupplier(it);
+    var lusin = Number(it.harga_satuan) || 0;
+    var key = kat + '|' + label.toUpperCase() + '|' + (it.satuan || '') + (denganHarga ? '|' + Math.round(lusin) : '');
+    var g = groups[key];
+    if (!g) { g = groups[key] = { kat: kat, label: label, satuan: it.satuan || '', sup: it.nama_supplier || '', lusin: lusin, n: 0, qty: 0, terima: 0, adaTerima: false, sub: 0, kosong: 0, ukuran: {} }; order.push(key); }
+    var qty = Number(it.qty) || 0;
+    g.n++;
+    g.qty += qty;
+    if (it.qty_diterima != null) g.adaTerima = true;
+    g.terima += (it.qty_diterima != null ? Number(it.qty_diterima) : qty);
+    g.sub += Number(it.subtotal) || 0;
+    if (!(lusin > 0)) g.kosong++;
+    var ukr = _hsUkuranDariVarian(it.varian_warna);
+    if (ukr) g.ukuran[ukr] = (g.ukuran[ukr] || 0) + qty;
+  });
+  return order.map(function(k) { return groups[k]; });
+}
+function _hsUkuranTxt(g) {
+  var ks = Object.keys(g.ukuran);
+  ks.sort(function(a, b) {
+    var ia = _HS_UKURAN_URUT.indexOf(a), ib = _HS_UKURAN_URUT.indexOf(b);
+    if (ia < 0) ia = 99; if (ib < 0) ib = 99;
+    return (ia - ib) || a.localeCompare(b);
+  });
+  return ks.map(function(k) { return k + ' ' + g.ukuran[k]; }).join(' · ');
+}
+function _hsItemRowHtml(it) {
+  var namaTampil = it.nama_internal || '—';
+  var subNama = [];
+  if (it.varian_warna) subNama.push('varian: ' + it.varian_warna);
+  if (it.nama_supplier) subNama.push('supplier: ' + it.nama_supplier);
+  // Kalau item ini pernah dicatet qty_diterima (lewat picker Barang Diterima) dan angkanya BEDA dari qty dipesan, tampilin dua-duanya —
+  // biar keliatan kalau ada kekurangan kirim dari supplier (lihat hsOpenTerimaBarang/hsSimpanTerimaBarang).
+  var qtyTxt = it.qty + ' ' + (it.satuan||'');
+  if (it.qty_diterima != null && Number(it.qty_diterima) !== Number(it.qty)) {
+    qtyTxt = '<span style="color:var(--danger)">' + it.qty_diterima + '</span>/' + it.qty + ' ' + (it.satuan||'');
+  }
+  return '<div class="hs-detail-item-row">' +
+    '<div><div class="hs-detail-item-nama">' + _hsEsc(namaTampil) + '</div>' +
+    (subNama.length ? '<div class="hs-detail-item-nama-sup">' + _hsEsc(subNama.join(' · ')) + '</div>' : '') + '</div>' +
+    '<div class="hs-detail-item-qty">' + qtyTxt + '</div>' +
+    '<div class="hs-detail-item-sub">' + (Number(it.harga_satuan) === 0 ? '<span style="color:var(--warn)">⚠ harga belum ada</span>' : fmtRpFull(it.subtotal)) + '</div>' +
+  '</div>';
+}
+function _hsGrupRowHtml(g) {
+  var subNama = ['varian: ' + g.label];
+  if (g.sup) subNama.push('supplier: ' + g.sup);
+  var ukr = _hsUkuranTxt(g);
+  var qtyTxt = g.qty + ' ' + g.satuan;
+  if (g.adaTerima && g.terima !== g.qty) qtyTxt = '<span style="color:var(--danger)">' + g.terima + '</span>/' + g.qty + ' ' + g.satuan;
+  var subTxt = g.kosong === g.n ? '<span style="color:var(--warn)">⚠ harga belum ada</span>'
+    : fmtRpFull(g.sub) + (g.kosong ? ' <span style="color:var(--warn)">⚠</span>' : '');
+  return '<div class="hs-detail-item-row">' +
+    '<div><div class="hs-detail-item-nama">' + _hsEsc(g.kat) + '</div>' +
+    '<div class="hs-detail-item-nama-sup">' + _hsEsc(subNama.join(' · ')) + '</div>' +
+    (ukr ? '<div class="hs-detail-item-nama-sup">Ukuran: ' + _hsEsc(ukr) + '</div>' : '') + '</div>' +
+    '<div class="hs-detail-item-qty">' + qtyTxt + '</div>' +
+    '<div class="hs-detail-item-sub">' + subTxt + '</div>' +
+  '</div>';
+}
+function _hsRenderRincianVarian(items) {
+  var el = document.getElementById('hs-detail-rincian');
+  if (!el) return;
+  var list = _hsKelompokVarian(items, true);
+  if (list.length < 2) { el.innerHTML = ''; return; }
+  var katSet = {};
+  list.forEach(function(g) { katSet[g.kat] = true; });
+  var multiKat = Object.keys(katSet).length > 1;
+  list.sort(function(a, b) { return a.kat.localeCompare(b.kat, 'id') || a.label.localeCompare(b.label, 'id') || a.lusin - b.lusin; });
+  var rows = list.map(function(g) {
+    var ukr = _hsUkuranTxt(g);
+    var sub = (multiKat ? '<small>' + _hsEsc(g.kat) + '</small>' : '') + (ukr ? '<small>Ukuran: ' + _hsEsc(ukr) + '</small>' : '');
+    var rumus = g.lusin > 0
+      ? g.qty + ' pcs × ' + fmtRpFull(Math.round(g.lusin / 12)) + ' = <b>' + fmtRpFull(g.sub) + '</b>'
+      : g.qty + ' pcs · <span style="color:var(--warn)">⚠ harga belum ada</span>';
+    return '<div class="hs-rincian-row"><div class="hs-rincian-lbl">' + _hsEsc(g.label) + sub + '</div><div class="hs-rincian-rumus">' + rumus + '</div></div>';
+  }).join('');
+  el.innerHTML = '<div class="hs-detail-section-title">Rincian</div><div id="hs-detail-rincian-list">' + rows + '</div>';
+}
+// Satu pintu render Rincian + daftar Barang di rincian bon. items = null → cuma kosongkan (selama memuat / gagal).
+function _hsRenderBarangDetail(items) {
+  var tg = document.getElementById('hs-detail-view-toggle');
+  var wrap = document.getElementById('hs-detail-items');
+  if (tg) { tg.style.display = 'none'; tg.innerHTML = ''; }
+  _hsRenderRincianBon([]);
+  if (!items) return;
+  if (!items.length) { wrap.innerHTML = '<div class="hs-empty" style="padding:10px 0">Tidak ada data barang.</div>'; return; }
+  var grup = _hsKelompokVarian(items, false);
+  var bisaKelompok = grup.length < items.length;
+  if (bisaKelompok && tg) {
+    tg.style.display = 'flex';
+    tg.innerHTML = [['varian', 'Per Varian'], ['size', 'Per Size']].map(function(v) {
+      return '<button class="btn btn-sm' + (_hsBarangView === v[0] ? ' btn-primary' : '') + '" onclick="hsBarangViewSet(\'' + v[0] + '\')">' + v[1] + '</button>';
+    }).join('');
+  }
+  if (bisaKelompok && _hsBarangView === 'varian') {
+    _hsRenderRincianVarian(items);
+    wrap.innerHTML = grup.map(_hsGrupRowHtml).join('');
+  } else {
+    _hsRenderRincianBon(items);
+    wrap.innerHTML = items.map(_hsItemRowHtml).join('');
+  }
+}
+function hsBarangViewSet(v) { _hsBarangView = v; _hsRenderBarangDetail(_hsCurrentBonItems); }
+
 // ─── DETAIL BON (item + bayar + riwayat) ───────────────────────
 function _hsPopulateAkunSelect(selectId, filterFn) {
   var sel = document.getElementById(selectId);
@@ -4561,35 +4686,15 @@ async function hsOpenDetailBon(bonId) {
   // riwayat, gak ada input pembayaran sama sekali.
 
   var itemsWrap = document.getElementById('hs-detail-items');
-  _hsRenderRincianBon([]);   // kosongkan rincian bon sebelumnya selama memuat
+  _hsRenderBarangDetail(null);   // kosongkan rincian & tombol tampilan bon sebelumnya selama memuat
   itemsWrap.innerHTML = '<div class="hs-empty" style="padding:10px 0">Memuat...</div>';
   try {
     var items = await dbGet('hutang_bon_item', '&bon_id=eq.' + bonId + '&order=id.asc');
     _hsCurrentBonItems = items || [];
-    _hsRenderRincianBon(items || []);
-    itemsWrap.innerHTML = (items && items.length) ? items.map(function(it) {
-      var namaTampil = it.nama_internal || '—';
-      var subNama = [];
-      if (it.varian_warna) subNama.push('varian: ' + it.varian_warna);
-      if (it.nama_supplier) subNama.push('supplier: ' + it.nama_supplier);
-      // Kalau item ini pernah dicatet qty_diterima (lewat picker Barang
-      // Diterima) dan angkanya BEDA dari qty dipesan, tampilin dua-duanya —
-      // biar keliatan kalau ada kekurangan kirim dari supplier, bukan cuma
-      // qty dipesan doang (lihat hsOpenTerimaBarang/hsSimpanTerimaBarang).
-      var qtyTxt = it.qty + ' ' + (it.satuan||'');
-      if (it.qty_diterima != null && Number(it.qty_diterima) !== Number(it.qty)) {
-        qtyTxt = '<span style="color:var(--danger)">' + it.qty_diterima + '</span>/' + it.qty + ' ' + (it.satuan||'');
-      }
-      return '<div class="hs-detail-item-row">' +
-        '<div><div class="hs-detail-item-nama">' + _hsEsc(namaTampil) + '</div>' +
-        (subNama.length ? '<div class="hs-detail-item-nama-sup">' + _hsEsc(subNama.join(' · ')) + '</div>' : '') + '</div>' +
-        '<div class="hs-detail-item-qty">' + qtyTxt + '</div>' +
-        '<div class="hs-detail-item-sub">' + (Number(it.harga_satuan) === 0 ? '<span style="color:var(--warn)">⚠ harga belum ada</span>' : fmtRpFull(it.subtotal)) + '</div>' +
-      '</div>';
-    }).join('') : '<div class="hs-empty" style="padding:10px 0">Tidak ada data barang.</div>';
+    _hsRenderBarangDetail(_hsCurrentBonItems);
   } catch(e) {
     _hsCurrentBonItems = [];
-    _hsRenderRincianBon([]);
+    _hsRenderBarangDetail(null);
     itemsWrap.innerHTML = '<div class="hs-empty">Gagal memuat barang.</div>';
   }
 
