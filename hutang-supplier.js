@@ -664,7 +664,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
           </div>
           <div class="hs-form-group">
             <label>No. Nota (opsional)</label>
-            <input type="text" id="hs-bon-no-nota" placeholder="mis: INV-0021">
+            <input type="text" id="hs-bon-no-nota" placeholder="mis: INV-0021 (PO kosong = otomatis PO-…)">
           </div>
         </div>
 
@@ -3775,6 +3775,7 @@ async function hsSimpanBon() {
     var bonLama = id ? _hsBonList.find(function(x) { return String(x.id) === String(id); }) : null;
     if (!id && _hsPoBonSkus) modeBeli = 'po';                               // bon dari Daftar PO = PO sungguhan, apa pun flag suppliernya
     else if (bonLama && bonLama.dari_po && bonLama.is_po) modeBeli = 'po';  // PO yang masih berjalan tetap PO saat diedit
+    if (modeBeli === 'po' && !noNota) noNota = _hsPoNota(supplierObj ? supplierObj.nama : '', tanggal);   // PO selalu punya nomor (Ref jurnal bayar)
 
     var bonData = {
       supplier_id: supplierId,
@@ -3907,6 +3908,17 @@ function _hsAddDays(s, n) {
 function _hsDsNota(supNama, ymd) {
   var slug = String(supNama || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SUP';
   return 'DS-' + slug + '-' + ymd.replace(/-/g, '');
+}
+// Nomor PO otomatis (20 Des 2026): PO-<SUPPLIER>-<YYYYMMDD>; PO ke-2 supplier yang sama di hari yang sama → -2, dst.
+// Dipakai kalau PO disimpan tanpa No. Nota; hasilnya jadi Ref jurnal bayar (referensi: b.no_nota) dan label di kartu tab PO.
+function _hsPoNota(supNama, ymd) {
+  var slug = String(supNama || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SUP';
+  var dasar = 'PO-' + slug + '-' + String(ymd).replace(/-/g, '');
+  var terpakai = {};
+  _hsBonList.forEach(function(b) { if (b.no_nota) terpakai[b.no_nota] = true; });
+  var nota = dasar, n = 2;
+  while (terpakai[nota]) { nota = dasar + '-' + n; n++; }
+  return nota;
 }
 // Label tambahan di kartu Bon untuk bon otomatis; selain itu no_nota apa adanya.
 function _hsBonIsOtomatis(b) {
