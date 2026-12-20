@@ -5148,6 +5148,21 @@ function hsOpenBayarGabungan(supplierId, bonIds) {
   hsOpenSheet('hs-sheet-bayar-gab');
 }
 
+// Konfirmasi ringan (tidak memblokir) — dipakai setelah bayar supaya terlihat bahwa jurnal & saldo kas sudah berubah.
+function _hsToast(msg) {
+  var el = document.getElementById('hs-toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'hs-toast';
+    el.style.cssText = 'position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,520px);padding:10px 16px;border-radius:8px;background:var(--ink);color:#fff;font-size:13px;font-weight:600;text-align:center;z-index:3000;box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:0;transition:opacity .2s;pointer-events:none';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(function() { el.style.opacity = '0'; }, 4500);
+}
+
 async function hsSimpanBayarGabungan() {
   var supplierId = _hsBayarGabSupplierId;
   if (!supplierId) return;
@@ -5173,8 +5188,10 @@ async function hsSimpanBayarGabungan() {
     if (!(await zConfirm('Nominal (' + fmtRpFull(nominal) + ') lebih besar dari total sisa hutang supplier ini (' + fmtRpFull(totalSisa) + '). Lanjut tetap? (Kelebihannya nggak dialokasikan ke mana-mana)', {title: 'Nominal melebihi sisa hutang', type: 'warn', ok: 'Lanjut tetap'}))) return;
   }
 
+  var supBayar = _hsSupplierList.find(function(x) { return x.id === supplierId; });
   try {
     var sisaNominal = nominal;
+    var terbayar = 0;
     for (var i = 0; i < bons.length && sisaNominal > 0; i++) {
       var b = bons[i];
       var st = _hsSisaBon(b);
@@ -5190,7 +5207,7 @@ async function hsSimpanBayarGabungan() {
       });
       await dbInsert('jurnal', {
         tanggal: tanggal,
-        keterangan: 'Bayar hutang barang (gabungan)' + (catatan ? ' — ' + catatan : ''),
+        keterangan: 'Bayar hutang barang' + (supBayar ? ' ' + supBayar.nama : '') + (catatan ? ' — ' + catatan : ''),
         referensi: b.no_nota || null,
         tipe: 'keluar',
         akun_debit_id: akunD,
@@ -5203,10 +5220,13 @@ async function hsSimpanBayarGabungan() {
         await dbUpdate('hutang_bon', b.id, { status: 'lunas' });
       }
       sisaNominal -= bagian;
+      terbayar += bagian;
     }
 
     hsCloseSheet('hs-sheet-bayar-gab');
     await loadHutangSupplier();
+    var akunBayar = _hsAkunKas.find(function(a) { return String(a.id) === String(akunK); });
+    _hsToast('✓ Bayar ' + fmtRpFull(terbayar) + ' tercatat di jurnal · saldo ' + (akunBayar ? akunBayar.nama : 'kas') + ' kini ' + fmtRpFull(_hsAkunSaldo[akunK] || 0));
     var detailOv = document.getElementById('hs-sheet-detail');
     if (detailOv && detailOv.classList.contains('open') && _hsCurrentBonId) await hsOpenDetailBon(_hsCurrentBonId);   // DP / pelunasan langsung tampil di rincian PO
   } catch(e) {
