@@ -220,6 +220,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
        menjaga lebar kolom angka tetap sejajar baik scrollbar muncul maupun tidak. */
     #hs-detail-items    { max-height:clamp(150px, 34vh, 300px); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; padding-right:2px; }
     #hs-detail-rincian-list { max-height:clamp(90px, 20vh, 170px); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; padding-right:2px; }
+    #hs-detail-rincian.hs-rincian-penuh #hs-detail-rincian-list { max-height:none; overflow:visible; }   /* mode Per Varian: daftar Barang disembunyikan, Rincian jadi satu-satunya daftar → tanpa scroll sendiri */
     #hs-detail-riwayat  { max-height:clamp(90px, 20vh, 180px); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; padding-right:2px; }
     /* 3 Okt 2026: Rincian per ukuran/harga di atas daftar Barang */
     .hs-rincian-row { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:7px 0; border-bottom:1px solid var(--ink4); font-size:13px; }
@@ -761,7 +762,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
         <div id="hs-detail-view-toggle" style="display:none;gap:6px;margin-bottom:10px"></div>
         <div id="hs-detail-rincian"></div>
 
-        <div class="hs-detail-section-title">Barang</div>
+        <div id="hs-detail-items-title" class="hs-detail-section-title">Barang</div>
         <div id="hs-detail-items"></div>
 
         <div id="hs-detail-po-payinfo" style="font-size:12px;color:var(--ink2);background:var(--cream2);border:1px solid var(--ink4);border-radius:8px;padding:10px 12px;margin:14px 0"><i class="ti ti-info-circle"></i> Buat catat pembayaran/cicilan bon ini, pakai tombol <b>Bayar Utang</b> di toolbar Bon.</div>
@@ -4565,27 +4566,10 @@ function _hsItemRowHtml(it) {
     '<div class="hs-detail-item-sub">' + (Number(it.harga_satuan) === 0 ? '<span style="color:var(--warn)">⚠ harga belum ada</span>' : fmtRpFull(it.subtotal)) + '</div>' +
   '</div>';
 }
-function _hsGrupRowHtml(g) {
-  var subNama = ['varian: ' + g.label];
-  if (g.sup) subNama.push('supplier: ' + g.sup);
-  var ukr = _hsUkuranTxt(g);
-  var qtyTxt = g.qty + ' ' + g.satuan;
-  if (g.adaTerima && g.terima !== g.qty) qtyTxt = '<span style="color:var(--danger)">' + g.terima + '</span>/' + g.qty + ' ' + g.satuan;
-  var subTxt = g.kosong === g.n ? '<span style="color:var(--warn)">⚠ harga belum ada</span>'
-    : fmtRpFull(g.sub) + (g.kosong ? ' <span style="color:var(--warn)">⚠</span>' : '');
-  return '<div class="hs-detail-item-row">' +
-    '<div><div class="hs-detail-item-nama">' + _hsEsc(g.kat) + '</div>' +
-    '<div class="hs-detail-item-nama-sup">' + _hsEsc(subNama.join(' · ')) + '</div>' +
-    (ukr ? '<div class="hs-detail-item-nama-sup">Ukuran: ' + _hsEsc(ukr) + '</div>' : '') + '</div>' +
-    '<div class="hs-detail-item-qty">' + qtyTxt + '</div>' +
-    '<div class="hs-detail-item-sub">' + subTxt + '</div>' +
-  '</div>';
-}
 function _hsRenderRincianVarian(items) {
   var el = document.getElementById('hs-detail-rincian');
   if (!el) return;
   var list = _hsKelompokVarian(items, true);
-  if (list.length < 2) { el.innerHTML = ''; return; }
   var katSet = {};
   list.forEach(function(g) { katSet[g.kat] = true; });
   var multiKat = Object.keys(katSet).length > 1;
@@ -4593,9 +4577,11 @@ function _hsRenderRincianVarian(items) {
   var rows = list.map(function(g) {
     var ukr = _hsUkuranTxt(g);
     var sub = (multiKat ? '<small>' + _hsEsc(g.kat) + '</small>' : '') + (ukr ? '<small>Ukuran: ' + _hsEsc(ukr) + '</small>' : '');
+    // Barang diterima beda dari dipesan (kekurangan kirim supplier): tampilkan diterima/dipesan, sama seperti daftar Barang per size
+    var qtyTxt = (g.adaTerima && g.terima !== g.qty) ? '<span style="color:var(--danger)">' + g.terima + '</span>/' + g.qty : String(g.qty);
     var rumus = g.lusin > 0
-      ? g.qty + ' pcs × ' + fmtRpFull(Math.round(g.lusin / 12)) + ' = <b>' + fmtRpFull(g.sub) + '</b>'
-      : g.qty + ' pcs · <span style="color:var(--warn)">⚠ harga belum ada</span>';
+      ? qtyTxt + ' pcs × ' + fmtRpFull(Math.round(g.lusin / 12)) + ' = <b>' + fmtRpFull(g.sub) + '</b>'
+      : qtyTxt + ' pcs · <span style="color:var(--warn)">⚠ harga belum ada</span>';
     return '<div class="hs-rincian-row"><div class="hs-rincian-lbl">' + _hsEsc(g.label) + sub + '</div><div class="hs-rincian-rumus">' + rumus + '</div></div>';
   }).join('');
   el.innerHTML = '<div class="hs-detail-section-title">Rincian</div><div id="hs-detail-rincian-list">' + rows + '</div>';
@@ -4604,7 +4590,11 @@ function _hsRenderRincianVarian(items) {
 function _hsRenderBarangDetail(items) {
   var tg = document.getElementById('hs-detail-view-toggle');
   var wrap = document.getElementById('hs-detail-items');
+  var judul = document.getElementById('hs-detail-items-title');
+  var rinc = document.getElementById('hs-detail-rincian');
   if (tg) { tg.style.display = 'none'; tg.innerHTML = ''; }
+  if (judul) judul.style.display = '';
+  if (rinc) rinc.classList.remove('hs-rincian-penuh');
   _hsRenderRincianBon([]);
   if (!items) return;
   if (!items.length) { wrap.innerHTML = '<div class="hs-empty" style="padding:10px 0">Tidak ada data barang.</div>'; return; }
@@ -4617,8 +4607,11 @@ function _hsRenderBarangDetail(items) {
     }).join('');
   }
   if (bisaKelompok && _hsBarangView === 'varian') {
+    // Mode ringkas: Rincian per varian sudah memuat semuanya (varian, ukuran, qty, harga, subtotal) → daftar Barang disembunyikan biar sheet pendek.
     _hsRenderRincianVarian(items);
-    wrap.innerHTML = grup.map(_hsGrupRowHtml).join('');
+    if (rinc) rinc.classList.add('hs-rincian-penuh');
+    if (judul) judul.style.display = 'none';
+    wrap.innerHTML = '';
   } else {
     _hsRenderRincianBon(items);
     wrap.innerHTML = items.map(_hsItemRowHtml).join('');
