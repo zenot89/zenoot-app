@@ -397,6 +397,10 @@ document.getElementById('page-hutang-supplier').innerHTML = `
     .hs-sheet-title { font-size:16px; font-weight:800; color:var(--ink); }
     .hs-sheet-close { margin-left:auto; background:none; border:none; color:var(--ink2); font-size:20px; cursor:pointer; padding:4px; }
     .hs-sheet-body { flex:1 1 0; overflow-y:auto; padding:14px 16px 24px; }
+    /* Pratinjau PDF (#hs-sheet-pdf): lebih lebar & tinggi dari bottom-sheet biasa; hanya #hs-pdf-pages yang scroll, tombol aksi tetap di bawah */
+    #hs-sheet-pdf .hs-sheet-page { max-width:min(860px,100%); height:92vh; max-height:92vh; }
+    #hs-pdf-pages { display:flex; flex-direction:column; gap:10px; }
+    #hs-pdf-pages canvas { width:100%; height:auto; background:#fff; border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.18); }
     .hs-sheet-footer { flex:none; padding:12px 16px; border-top:1px solid var(--ink4); }
 
     .hs-form-group { margin-bottom:12px; }
@@ -801,6 +805,29 @@ document.getElementById('page-hutang-supplier').innerHTML = `
         <div style="font-size:12px;color:var(--ink2);margin-bottom:10px">Isi jumlah yang sudah selesai dikerjakan per SKU. Kosong = belum dicatat.</div>
         <div id="hs-jadi-list"></div>
         <button class="hs-btn-pill hs-btn-primary" style="width:100%;justify-content:center;margin-top:12px" onclick="hsSimpanQtyJadi()"><i class="ti ti-check"></i> Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SHEET: PRATINJAU PDF (ikon PDF di toolbar Bon → pratinjau → Buka / Simpan / Bagikan) ── -->
+  <div class="hs-sheet-overlay" id="hs-sheet-pdf" onclick="if(event.target===this) hsPdfTutup()">
+    <div class="hs-sheet-page">
+      <div class="hs-sheet-handle"><span></span></div>
+      <div class="hs-sheet-header">
+        <div style="flex:1;min-width:0">
+          <div class="hs-sheet-title" id="hs-pdf-judul"></div>
+          <div id="hs-pdf-nama" style="font-size:11px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+        </div>
+        <button id="hs-pdf-hentikan" class="hs-btn-pill hs-btn-ghost" style="display:none;flex:none" onclick="hsPdfTutup('stop')">Hentikan sisanya</button>
+        <button class="hs-sheet-close" onclick="hsPdfTutup()"><i class="ti ti-x"></i></button>
+      </div>
+      <div class="hs-sheet-body" style="background:var(--cream2);padding:10px 12px">
+        <div id="hs-pdf-pages"></div>
+      </div>
+      <div style="flex:none;display:flex;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--ink4)">
+        <button class="hs-btn-pill hs-btn-ghost" style="flex:1;justify-content:center;height:42px" onclick="hsPdfBuka()"><i class="ti ti-external-link"></i> Buka</button>
+        <button class="hs-btn-pill hs-btn-ghost" style="flex:1;justify-content:center;height:42px" onclick="hsPdfSimpan()"><i class="ti ti-download"></i> Simpan</button>
+        <button class="hs-btn-pill hs-btn-primary" style="flex:1;justify-content:center;height:42px" onclick="hsPdfBagikan()"><i class="ti ti-share-3"></i> Bagikan</button>
       </div>
     </div>
   </div>
@@ -2438,9 +2465,10 @@ function hsSelectSupplierFilter(id) {
 // URL blob: + target _blank, di dalam PWA "display":"standalone" (lihat
 // manifest.json), adalah known crash trigger di Android WebView — blob:
 // URL cuma valid di proses yang bikin dia, sementara window.open coba
-// lempar ke browsing context/proses lain → force close. Versi baru ini
-// gak pernah buka context baru sama sekali: doc.save() cuma trigger
-// download Blob di halaman yang sama, aman di semua Android/iOS.
+// lempar ke browsing context/proses lain → force close. Sejak 20 Des 2026 PDF
+// tampil dulu di pratinjau dalam app (_hsPdfTampilkan); window.open(blob) cuma
+// dipakai tombol Buka di LUAR Android-PWA-standalone (di sana jatuh ke Simpan),
+// Simpan = doc.save() (download Blob di halaman yang sama), Bagikan = navigator.share.
 function hsExportSupplierBonPDF(supplierId) {
   if (supplierId == null) return hsExportAllSupplierBonPDF();
   if (!window.jspdf || !window.jspdf.jsPDF) {
@@ -2460,7 +2488,7 @@ function hsExportSupplierBonPDF(supplierId) {
   });
 }
 
-// 14 Okt 2026: EXPORT SEMUA SUPPLIER — satu PDF per supplier yang punya bon belum lunas, diproses berurutan (tiap PDF = share sheet / download sendiri).
+// 14 Okt 2026: EXPORT SEMUA SUPPLIER — satu PDF per supplier yang punya bon belum lunas, diproses berurutan (tiap PDF = pratinjau sendiri; ditutup = lanjut ke berikutnya, "Hentikan sisanya" = berhenti).
 function hsExportAllSupplierBonPDF() {
   if (!window.jspdf || !window.jspdf.jsPDF) {
     alert('Modul PDF belum siap (mungkin lagi offline pertama kali). Coba lagi sebentar.');
@@ -2473,7 +2501,8 @@ function hsExportAllSupplierBonPDF() {
   if (!ids.length) { alert('Tidak ada bon yang belum lunas.'); return; }
   _hsLogoReady.then(async function(logoDataUrl) {
     for (var i = 0; i < ids.length; i++) {
-      await hsBuildAndDeliverBonPDF(ids[i], logoDataUrl);
+      var hasil = await hsBuildAndDeliverBonPDF(ids[i], logoDataUrl, { ke: i + 1, dari: ids.length });
+      if (hasil === 'stop') break;
     }
   }).catch(function(err) {
     console.error('Export PDF semua supplier gagal:', err);
@@ -2485,7 +2514,7 @@ function hsExportAllSupplierBonPDF() {
 // notebook, tapi tetep kebaca kontras di atas putih.
 var HS_PDF_ABU_TUA = [92, 88, 82];
 
-async function hsBuildAndDeliverBonPDF(supplierId, logoDataUrl) {
+async function hsBuildAndDeliverBonPDF(supplierId, logoDataUrl, urutan) {
   var sup = _hsSupplierList.find(function(s){ return s.id === supplierId; });
   // 13 Okt 2026: PDF HANYA memuat bon yang TAMPIL di layar Jurnal Re-Stock (supplier terpilih & belum lunas) — filter sama persis dgn
   // hsRenderBonList. Dulu semua bon supplier itu ikut (termasuk yang sudah lunas) sehingga tidak relevan dgn yang sedang dilihat.
@@ -2690,35 +2719,107 @@ async function hsBuildAndDeliverBonPDF(supplierId, logoDataUrl) {
   var safeNama = namaSup.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   var fileName = 'jurnal-restock-' + safeNama + '-' + tglExportStr + '.pdf';
 
-  // ── Delivery PDF: navigator.share() di SEMUA platform (bukan cuma iOS lagi) ──
-  // Root cause update 30 Agu 2026: dulu Android di-skip dari navigator.share()
-  // dengan asumsi "sering crash di WebView PWA". Ternyata itu ketinggalan zaman
-  // — Cost Produksi udah pakai pola files-only (tanpa title) di SEMUA platform
-  // dan kebukti JALAN di Android PWA standalone user (lihat histori chat, PDF
-  // "SLIP BAYARAN KARYAWAN" berhasil terkirim ke WhatsApp, gak force-close).
-  // Disamain ke sini biar hutang-supplier gak mesti download-manual+share-manual
-  // (2 langkah) di Android, cukup 1 tap kayak iOS.
-  if (navigator.canShare) {
-    try {
-      var pdfOutput = doc.output('arraybuffer');
-      var pdfFile   = new File([pdfOutput], fileName, { type: 'application/pdf' });
-      if (navigator.canShare({ files: [pdfFile] })) {
-        // title SENGAJA dibuang — lihat catatan sama di cost-produksi.js
-        // (cpDoExportJurnalPDFInner): title bikin sebagian target app
-        // (Samsung Notes dkk) munculin dialog format tambahan, nambah klik.
-        navigator.share({ files: [pdfFile] }).catch(function(err) {
-          // User cancel atau share gagal → fallback ke doc.save()
-          if (err && err.name !== 'AbortError') doc.save(fileName);
-        });
-        return; // share berhasil dimulai, tidak perlu doc.save()
-      }
-    } catch(e) {
-      // Fallback jika File/canShare tidak tersedia
+  // Delivery: pratinjau dulu (Buka / Simpan / Bagikan). Promise selesai saat pratinjau ditutup → export semua supplier jalan satu per satu.
+  return _hsPdfTampilkan(doc, fileName, 'Jurnal Re-Stock · ' + namaSup, urutan);
+}
+
+// ─── PRATINJAU PDF (20 Des 2026) ──────────────────────────────
+// Klik ikon PDF → PDF dibuat → tampil dulu di sheet pratinjau dengan 3 pilihan: Buka (tab baru), Simpan (unduh), Bagikan (share sheet
+// sistem → di sana ada WhatsApp beserta kontak yang terakhir dihubungi; daftar kontak itu milik sistem, web tidak bisa membacanya).
+// Gambar halaman dari pdf.js (dimuat saat pertama dibutuhkan, lalu di-cache service worker). Promise _hsPdfTampilkan selesai saat
+// pratinjau ditutup ('lanjut' | 'stop').
+var _hsPdfCtx = null;       // {doc, buf, fileName, url, pdf, resolve} — satu pratinjau aktif
+var _hsPdfJsMuat = null;
+var HS_PDFJS_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+function _hsMuatPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (_hsPdfJsMuat) return _hsPdfJsMuat;
+  _hsPdfJsMuat = new Promise(function(resolve, reject) {
+    var sc = document.createElement('script');
+    sc.src = HS_PDFJS_BASE + 'pdf.min.js';
+    sc.onload = function() {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = HS_PDFJS_BASE + 'pdf.worker.min.js';
+      resolve(window.pdfjsLib);
+    };
+    sc.onerror = function() { _hsPdfJsMuat = null; reject(new Error('butuh koneksi internet untuk pertama kali')); };
+    document.head.appendChild(sc);
+  });
+  return _hsPdfJsMuat;
+}
+async function _hsPdfRender(ctx) {
+  var host = document.getElementById('hs-pdf-pages');
+  host.innerHTML = '<div class="hs-empty" style="padding:24px 0">Menyiapkan pratinjau…</div>';
+  try {
+    var lib = await _hsMuatPdfJs();
+    // Salinan buffer: pdf.js memakai buffer yang dikirim, sedangkan yang asli harus tetap utuh buat Simpan/Bagikan.
+    var pdf = await lib.getDocument({ data: new Uint8Array(ctx.buf.slice(0)) }).promise;
+    if (_hsPdfCtx !== ctx) { pdf.destroy(); return; }
+    ctx.pdf = pdf;
+    host.innerHTML = '';
+    var lebar = Math.min((host.clientWidth || 320) * Math.min(window.devicePixelRatio || 1, 2), 1400);
+    for (var n = 1; n <= pdf.numPages; n++) {
+      var page = await pdf.getPage(n);
+      if (_hsPdfCtx !== ctx) return;
+      var vp = page.getViewport({ scale: lebar / page.getViewport({ scale: 1 }).width });
+      var cv = document.createElement('canvas');
+      cv.width = Math.floor(vp.width);
+      cv.height = Math.floor(vp.height);
+      host.appendChild(cv);
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
     }
+  } catch (e) {
+    if (_hsPdfCtx !== ctx) return;
+    host.innerHTML = '<div class="hs-empty" style="padding:24px 12px">Pratinjau belum bisa ditampilkan (' + _hsEsc(e && e.message ? e.message : 'coba lagi') + '). PDF tetap bisa dibuka, disimpan atau dibagikan.</div>';
   }
-  // Fallback (device/browser tanpa Web Share API): doc.save() trigger
-  // download Blob di halaman yang sama.
-  doc.save(fileName);
+}
+function _hsPdfTampilkan(doc, fileName, judul, urutan) {
+  return new Promise(function(resolve) {
+    var ctx = { doc: doc, buf: doc.output('arraybuffer'), fileName: fileName, url: null, pdf: null, resolve: resolve };
+    _hsPdfCtx = ctx;
+    document.getElementById('hs-pdf-judul').textContent = judul + (urutan ? ' (' + urutan.ke + '/' + urutan.dari + ')' : '');
+    document.getElementById('hs-pdf-nama').textContent = fileName;
+    document.getElementById('hs-pdf-hentikan').style.display = (urutan && urutan.ke < urutan.dari) ? '' : 'none';
+    hsOpenSheet('hs-sheet-pdf');
+    requestAnimationFrame(function() { _hsPdfRender(ctx); });
+  });
+}
+function hsPdfTutup(hasil) {
+  var ctx = _hsPdfCtx;
+  if (!ctx) return;
+  _hsPdfCtx = null;
+  hsCloseSheet('hs-sheet-pdf');
+  if (ctx.pdf) ctx.pdf.destroy();
+  if (ctx.url) setTimeout(function() { URL.revokeObjectURL(ctx.url); }, 60000);   // tab hasil "Buka" masih butuh blob-nya sebentar
+  setTimeout(function() { if (!_hsPdfCtx) document.getElementById('hs-pdf-pages').innerHTML = ''; }, 300);
+  ctx.resolve(hasil === 'stop' ? 'stop' : 'lanjut');
+}
+function hsPdfBuka() {
+  var ctx = _hsPdfCtx;
+  if (!ctx) return;
+  // window.open(blob:) di PWA standalone Android = known crash (lihat komentar EXPORT PDF) → di sana Buka = Simpan.
+  var androidPwa = /Android/i.test(navigator.userAgent) && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+  if (androidPwa) { ctx.doc.save(ctx.fileName); return; }
+  if (!ctx.url) ctx.url = URL.createObjectURL(new Blob([ctx.buf], { type: 'application/pdf' }));
+  if (!window.open(ctx.url, '_blank')) ctx.doc.save(ctx.fileName);   // pop-up diblokir → unduh saja
+}
+function hsPdfSimpan() {
+  if (_hsPdfCtx) _hsPdfCtx.doc.save(_hsPdfCtx.fileName);
+}
+async function hsPdfBagikan() {
+  var ctx = _hsPdfCtx;
+  if (!ctx) return;
+  try {
+    var file = new File([ctx.buf], ctx.fileName, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      // title SENGAJA dibuang: title bikin sebagian target app (Samsung Notes dkk) munculin dialog format tambahan (lihat cost-produksi.js).
+      await navigator.share({ files: [file] });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;   // user menutup share sheet
+  }
+  _hsToast('Perangkat ini belum bisa membagikan file langsung. PDF disimpan, kirim lewat WhatsApp secara manual.');
+  ctx.doc.save(ctx.fileName);
 }
 
 // ─── BON LIST ─────────────────────────────────────────────────
