@@ -680,6 +680,11 @@ function _kasInjectSheets() {
         <i class="ti ti-plus"></i> Tambah Akun (Patungan)
       </button>
     </div>
+    <!-- HUTANG BARANG — muncul kalau tipe Uang Keluar & akun Debit bersaklar "Hutang Barang". Lihat blok JS "HUTANG BARANG". -->
+    <div class="kas-brimo-field" id="kas-hutang-wrap" style="display:none">
+      <label class="kas-brimo-label">Hutang Barang <span style="color:var(--ink3);font-weight:400">(tautkan ke bon)</span></label>
+      <div id="kas-hutang-body"></div>
+    </div>
     <div class="kas-brimo-field">
       <label class="kas-brimo-label">Keterangan</label>
       <input type="text" id="kas-jrn-ket" class="kas-brimo-input" placeholder="mis: bayar iklan Shopee...">
@@ -1351,7 +1356,8 @@ var _KAS_FLAG_JENIS = [   // saklar sifat per Jenis Akun: [kunci, judul kolom, k
   ['operasional', 'Operasional', ['beban'], 'Masuk Beban Operasional (Analisis, Anggaran, Dashboard)'],
   ['produksi',    'Produksi',    ['beban'], 'Beban produksi: dihitung di Cost Produksi, tidak ikut Beban Operasional'],
   ['hpp',         'HPP',         ['beban'], 'Harga pokok: tidak ikut Beban Operasional'],
-  ['harian',      'Harian',      ['beban'], 'Biaya sehari-hari: dipisah dari Beban Operasional']
+  ['harian',      'Harian',      ['beban'], 'Biaya sehari-hari: dipisah dari Beban Operasional'],
+  ['hutang_barang', 'Hutang Barang', ['beban', 'kewajiban'], 'Bayar supplier: kalau akun ini jadi Debit di Transaksi Uang Keluar, muncul hutang barang aktif supaya pembayarannya ditautkan ke bon (mengurangi sisa bon di Hutang Barang)']
 ];
 
 function _kasAkEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -2017,7 +2023,7 @@ function kasRenderJenis() {
       <td style="text-align:right;color:var(--ink3)">${n}</td>
       <td style="text-align:right">${n ? '' : `<button class="btn btn-sm btn-danger" onclick="kasJenisHapus(${j.id},'${_kasAkEsc(j.nama).replace(/'/g, '&#39;')}')" title="Hapus jenis"><i class="ti ti-trash"></i></button>`}</td>
     </tr>`;
-  }).join('') || `<tr><td colspan="10" style="color:var(--ink3);font-style:italic">Belum ada jenis</td></tr>`;
+  }).join('') || `<tr><td colspan="11" style="color:var(--ink3);font-style:italic">Belum ada jenis</td></tr>`;
 }
 async function kasJenisFlag(id, flag, on) {
   var j = _AKUN_JENIS.byId[id]; if (!j) return;
@@ -2335,6 +2341,7 @@ function kasShowForm() {
     _brimoStep = '';
     _brimoExpr = '';
     _kasSplitRows = []; // batal/tutup transaksi → reset patungan juga
+    _kasHutang = _kasHutangBaru();   // data hutang barang dimuat ulang tiap transaksi baru (sisa bisa berubah)
     // Reset pinjaman extra fields
     var ex = document.getElementById('kas-pinjaman-extra');
     if (ex) {
@@ -2665,6 +2672,7 @@ function kasHitungJurnal() {
   const akunK   = _kasAkunMap[akunKId];
   const preview = document.getElementById('kas-preview-entry');
   kasSplitEvaluate();
+  kasHutangRefresh();
   if (!preview) return;
   if (!nominal || !akunD || !akunK) { preview.style.display = 'none'; return; }
   const fmtRp = v => fmtRpFull(v);
@@ -2672,6 +2680,94 @@ function kasHitungJurnal() {
     `<b>Debit</b>  : ${akunD.kode ? akunD.kode+' ' : ''}${akunD.nama} &nbsp; ${fmtRp(nominal)}<br>` +
     `<b>Kredit</b> : ${akunK.kode ? akunK.kode+' ' : ''}${akunK.nama} &nbsp; ${fmtRp(nominal)}`;
   preview.style.display = 'block';
+}
+
+// ── HUTANG BARANG di form Transaksi (20 Des 2026) ──────────────
+// Akun Debit bersaklar "Hutang Barang" (Kelola Akun → Jenis) + tipe Uang Keluar → panel hutang barang aktif per supplier. Pilih supplier →
+// bon belum lunas (tertua dulu); nominal transaksi dialokasikan ke bon yang dicentang, sama persis dengan form Bayar Utang
+// (hsAlokasiBayar / hsCatatBayarKas di hutang-supplier.js). Tanpa pilihan supplier = jurnal biasa (sisa bon tidak berkurang).
+function _kasHutangBaru() { return { siap: false, memuat: false, galat: '', grup: [], supId: '', pilih: {} }; }
+var _kasHutang = _kasHutangBaru();
+function kasHutangRefresh() {
+  var wrap = document.getElementById('kas-hutang-wrap');
+  if (!wrap) return;
+  var tipe = (document.getElementById('kas-jrn-tipe') || {}).value;
+  var akunD = _kasAkunMap[document.getElementById('kas-jrn-akun-debit').value];
+  var aktif = tipe === 'keluar' && !window.ZENOT_PRIBADI && !!akunD && akunFlag(akunD, 'hutang_barang') && typeof hsMuatHutangAktif === 'function';
+  wrap.style.display = aktif ? '' : 'none';
+  if (!aktif) return;
+  var st = _kasHutang;
+  if (st.siap) { kasHutangRender(); return; }
+  if (st.memuat) return;
+  st.memuat = true;
+  document.getElementById('kas-hutang-body').innerHTML = '<div style="font-size:12px;color:var(--ink3)">Memuat hutang barang…</div>';
+  hsMuatHutangAktif()
+    .then(function(grup) { st.grup = grup; })
+    .catch(function(e) { st.grup = []; st.galat = e.message || String(e); })
+    .then(function() { st.memuat = false; st.siap = true; if (_kasHutang === st) kasHutangRender(); });
+}
+function _kasHutangGrupDipilih() {
+  var st = _kasHutang;
+  return st.grup.find(function(g) { return String(g.supplier.id) === String(st.supId); }) || null;
+}
+function kasHutangPilihSup(v) {
+  var st = _kasHutang;
+  st.supId = v;
+  st.pilih = {};
+  var g = _kasHutangGrupDipilih();
+  if (g) g.bons.forEach(function(x) { st.pilih[x.bon.id] = true; });
+  kasHutangRender();
+}
+function kasHutangToggleBon(id, on) {
+  _kasHutang.pilih[id] = !!on;
+  kasHutangRender();
+}
+function kasHutangRender() {
+  var body = document.getElementById('kas-hutang-body');
+  if (!body) return;
+  var st = _kasHutang;
+  var kecil = 'font-size:12px;color:var(--ink3);margin-top:6px';
+  if (st.galat) { body.innerHTML = '<div style="' + kecil + '">Gagal memuat hutang barang: ' + _kasAkEsc(st.galat) + '. Transaksi tetap bisa disimpan sebagai jurnal biasa.</div>'; return; }
+  if (!st.grup.length) { body.innerHTML = '<div style="' + kecil + '">Tidak ada hutang barang aktif. Transaksi ini disimpan sebagai jurnal biasa.</div>'; return; }
+  var nominal = parseInt((document.getElementById('kas-jrn-nominal') || {}).value, 10) || 0;
+  var g = _kasHutangGrupDipilih();
+  var html = '<select class="kas-brimo-input" onchange="kasHutangPilihSup(this.value)"><option value="">— Tidak ditautkan ke bon —</option>' +
+    st.grup.map(function(x) {
+      return '<option value="' + x.supplier.id + '"' + (g && g.supplier.id === x.supplier.id ? ' selected' : '') + '>' + _kasAkEsc(x.supplier.nama) + ' — sisa ' + fmtRpFull(x.totalSisa) + ' (' + x.bons.length + ' bon)</option>';
+    }).join('') + '</select>';
+  if (!g) {
+    html += '<div style="' + kecil + '">Pilih supplier supaya pembayaran ini mengurangi sisa bon. Tanpa pilihan, ini hanya jurnal biasa.</div>';
+  } else {
+    html += '<div style="margin-top:6px">' + g.bons.map(function(x) {
+      var b = x.bon;
+      return '<label style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--ink4);font-size:13px;cursor:pointer">' +
+        '<input type="checkbox"' + (st.pilih[b.id] ? ' checked' : '') + ' onchange="kasHutangToggleBon(' + b.id + ',this.checked)">' +
+        '<span style="flex:1;min-width:0">' + _kasTglPendek(b.tanggal) + ' · ' + _kasAkEsc(b.no_nota || 'tanpa nomor') + (b.dari_po ? ' · PO' : '') +
+        (x.bayar > 0 ? '<small style="display:block;color:var(--ink3)">sudah dibayar ' + fmtRpFull(x.bayar) + '</small>' : '') + '</span>' +
+        '<b>' + fmtRpFull(x.sisa) + '</b></label>';
+    }).join('') + '</div>';
+    var terpilih = g.bons.filter(function(x) { return st.pilih[x.bon.id]; });
+    if (!terpilih.length) {
+      html += '<div style="' + kecil + '">Centang minimal satu bon, atau pilih "Tidak ditautkan".</div>';
+    } else if (nominal > 0) {
+      var al = hsAlokasiBayar(terpilih.map(function(x) { return { id: x.bon.id, sisa: x.sisa }; }), nominal);
+      html += '<div style="' + kecil + '">' + al.bagian.map(function(a) {
+        var x = terpilih.find(function(t) { return t.bon.id === a.id; });
+        return _kasAkEsc(x.bon.no_nota || _kasTglPendek(x.bon.tanggal)) + ': ' + fmtRpFull(a.bagian) + (a.bagian >= a.sisa ? ' (lunas)' : ' (sisa ' + fmtRpFull(a.sisa - a.bagian) + ')');
+      }).join('<br>') + '</div>';
+      if (al.sisaNominal > 0) html += '<div style="font-size:12px;color:var(--warn);margin-top:4px">Nominal melebihi sisa bon terpilih: ' + fmtRpFull(al.sisaNominal) + ' tidak ditautkan ke bon.</div>';
+    }
+  }
+  body.innerHTML = html;
+}
+// Dibaca kasSimpanJurnal. null = panel tidak aktif; {adaHutang, sup:null} = aktif tapi tidak menautkan; {sup, items} = menautkan.
+function kasHutangTautan() {
+  var wrap = document.getElementById('kas-hutang-wrap');
+  var st = _kasHutang;
+  if (!wrap || wrap.style.display === 'none' || !st.siap || st.galat) return null;
+  var g = _kasHutangGrupDipilih();
+  if (!g) return { adaHutang: st.grup.length > 0, sup: null, items: [] };
+  return { adaHutang: true, sup: g.supplier, items: g.bons.filter(function(x) { return st.pilih[x.bon.id]; }) };
 }
 
 // ── Validasi kelompok akun sesuai tipe transaksi — jaring pengaman ──
@@ -2737,16 +2833,31 @@ async function kasSimpanJurnal() {
     _kasSplitRows.forEach(r => kreditRows.push({ akun_kredit_id: r.akunId, nominal: r.nominal }));
   }
 
+  // ── HUTANG BARANG: tautkan pembayaran ke bon supplier (lihat blok "HUTANG BARANG") ──
+  const tautan = tipe === 'keluar' ? kasHutangTautan() : null;
+  let tautBon = null;   // {sup, bonIds, alokasi, items} kalau pembayaran ini ditautkan ke bon
+  if (tautan && tautan.sup) {
+    if (!tautan.items.length) { alert('Centang minimal satu bon, atau pilih "Tidak ditautkan ke bon".'); return; }
+    const al = hsAlokasiBayar(tautan.items.map(x => ({ id: x.bon.id, sisa: x.sisa })), nominal);
+    if (al.sisaNominal > 0 && !(await zConfirm('Nominal (' + fmtRpFull(nominal) + ') lebih besar dari sisa bon terpilih (' + fmtRpFull(nominal - al.sisaNominal) + '). Kelebihan ' + fmtRpFull(al.sisaNominal) + ' tidak ditautkan ke bon. Lanjut simpan?', { title: 'Nominal melebihi hutang', type: 'warn', ok: 'Lanjut simpan' }))) return;
+    tautBon = { sup: tautan.sup, bonIds: tautan.items.map(x => x.bon.id), alokasi: al.bagian, items: tautan.items };
+  } else if (tautan && tautan.adaHutang) {
+    if (!(await zConfirm('Akun ini untuk bayar hutang barang, tapi belum ada bon yang ditautkan. Sisa hutang barang TIDAK akan berkurang. Simpan sebagai jurnal biasa?', { title: 'Tidak ditautkan ke bon', type: 'warn', ok: 'Simpan jurnal biasa' }))) return;
+  }
+  let refOto = null;   // satu bon saja yang terbayar → nomornya jadi Ref
+  if (tautBon && tautBon.alokasi.length === 1) { const x = tautBon.items.find(i => i.bon.id === tautBon.alokasi[0].id); refOto = (x && x.bon.no_nota) || null; }
+
   const tipeDb = (tipe === 'prive' || tipe === 'modal') ? 'jurnal' : tipe;   // Ambil Prive / Setor Modal = jurnal biasa (tipe baru tidak ditulis ke DB)
-  const ket = (document.getElementById('kas-jrn-ket').value||'').trim() || (tipe === 'prive' ? 'Ambil Prive' : tipe === 'modal' ? 'Setor Modal' : '');
-  const ref = (document.getElementById('kas-jrn-ref').value||'').trim() || null;
+  const ket = (document.getElementById('kas-jrn-ket').value||'').trim() || (tipe === 'prive' ? 'Ambil Prive' : tipe === 'modal' ? 'Setor Modal' : tautBon ? 'Bayar hutang barang ' + tautBon.sup.nama : '');
+  const ref = (document.getElementById('kas-jrn-ref').value||'').trim() || refOto;
 
   try {
     // Tiap baris kredit disimpen jadi 1 row `jurnal` sendiri (double-entry
     // balanced per baris) — akun Debit & keterangan/referensi sama persis
     // di semua baris, cuma akun Kredit & nominal yang beda kalau patungan.
+    const jurnalBaru = [];   // id jurnal yang baru ditulis, untuk dibatalkan kalau penautan bon gagal
     for (const kr of kreditRows) {
-      await dbInsert('jurnal', {
+      const hasil = await dbInsert('jurnal', {
         tanggal:        tgl,
         keterangan:     ket,
         referensi:      ref,
@@ -2757,6 +2868,14 @@ async function kasSimpanJurnal() {
         debit:          kr.nominal,
         kredit:         kr.nominal,
       });
+      jurnalBaru.push(hasil[0].id);
+    }
+    if (tautBon) {
+      try { await hsCatatBayarKas(tautBon.bonIds, kreditRows, tgl, ket || null); }
+      catch (e2) {
+        for (const jid of jurnalBaru) { try { await dbDelete('jurnal', jid); } catch (e3) {} }
+        throw new Error('Pembayaran bon gagal, jurnal dibatalkan: ' + e2.message);
+      }
     }
 
     // Jika pinjaman → insert juga ke tabel hutang (nominal penuh, patungan
@@ -2801,6 +2920,10 @@ async function kasSimpanJurnal() {
     _kasSplitRows = [];
     kasBrimoClose();
     loadKasJurnal();
+    if (tautBon) {   // sisa bon di halaman Hutang Barang ikut segar
+      if (typeof loadHutangSupplier === 'function') loadHutangSupplier();
+      if (typeof _hsToast === 'function') _hsToast('✓ Tercatat di jurnal & mengurangi hutang barang ' + tautBon.sup.nama);
+    }
   } catch(e) { alert('Gagal simpan: ' + e.message); }
 }
 

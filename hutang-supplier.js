@@ -1174,10 +1174,88 @@ async function loadHutangSupplier() {
 }
 
 // Sisa hutang 1 bon = total - sum(pembayaran)
-function _hsSisaBon(bon) {
-  var bayar = _hsPembayaranAll.filter(function(p){ return p.bon_id === bon.id; })
+function _hsSisaDari(bon, pembayaran) {
+  var bayar = pembayaran.filter(function(p){ return p.bon_id === bon.id; })
     .reduce(function(s,p){ return s + (p.nominal||0); }, 0);
   return { bayar: bayar, sisa: Math.max(0, (bon.total||0) - bayar) };
+}
+function _hsSisaBon(bon) { return _hsSisaDari(bon, _hsPembayaranAll); }
+
+// ─── PEMBAYARAN BON: satu aturan untuk Bayar Utang (halaman ini) DAN form Transaksi Kas & Jurnal (kas.js) ───
+// Dua pintu bayar supplier: (1) form Bayar Utang, (2) Kas & Jurnal → + Transaksi → Uang Keluar dengan akun debit bersaklar
+// "Hutang Barang". Dua-duanya memakai fungsi di bawah, jadi alokasi (bon tertua dulu), penulisan hutang_pembayaran, dan penandaan
+// lunas tidak bisa beda hasil. Jurnal kas ditulis pemanggilnya; yang gagal di tengah dibatalkan (tidak ada yang setengah tersimpan).
+
+// Hutang barang aktif per supplier (bon belum lunas dengan sisa > 0), bon tertua dulu. Tidak menyentuh state halaman ini.
+async function hsMuatHutangAktif() {
+  var data = await Promise.all([
+    dbGet('hutang_supplier', '&order=nama.asc'),
+    dbGet('hutang_bon', '&status=neq.lunas&order=tanggal.asc,created_at.asc'),
+  ]);
+  var supplier = data[0] || [], bon = data[1] || [];
+  var bayar = bon.length ? await dbGet('hutang_pembayaran', '&bon_id=in.(' + bon.map(function(b) { return b.id; }).join(',') + ')') : [];
+  var grup = [];
+  supplier.forEach(function(sup) {
+    var bons = bon.filter(function(b) { return b.supplier_id === sup.id; }).map(function(b) {
+      var st = _hsSisaDari(b, bayar || []);
+      return { bon: b, bayar: st.bayar, sisa: st.sisa };
+    }).filter(function(x) { return x.sisa > 0; });
+    if (bons.length) grup.push({ supplier: sup, bons: bons, totalSisa: bons.reduce(function(t, x) { return t + x.sisa; }, 0) });
+  });
+  return grup;
+}
+// Alokasi murni: items [{id, sisa}] sudah berurutan (tertua dulu) → {bagian: [{id, bagian, sisa}], sisaNominal}. sisaNominal > 0 = kelebihan.
+function hsAlokasiBayar(items, nominal) {
+  var sisaNominal = nominal, bagian = [];
+  for (var i = 0; i < items.length && sisaNominal > 0; i++) {
+    if (!(items[i].sisa > 0)) continue;
+    var b = Math.min(sisaNominal, items[i].sisa);
+    bagian.push({ id: items[i].id, bagian: b, sisa: items[i].sisa });
+    sisaNominal -= b;
+  }
+  return { bagian: bagian, sisaNominal: sisaNominal };
+}
+// Tulis 1 pembayaran bon + tandai lunas kalau sisanya habis. Kalau penandaan lunas gagal, baris pembayarannya dibatalkan.
+async function hsCatatBayarBon(bonId, bagian, sisaSebelum, tanggal, kasAkunId, catatan) {
+  var r = await dbInsert('hutang_pembayaran', { bon_id: bonId, tanggal: tanggal, nominal: bagian, kas_akun_id: kasAkunId, catatan: catatan });
+  var lunas = bagian >= sisaSebelum;
+  if (lunas) {
+    try { await dbUpdate('hutang_bon', bonId, { status: 'lunas' }); }
+    catch (e) { try { await dbDelete('hutang_pembayaran', r[0].id); } catch (e2) {} throw e; }
+  }
+  return { id: r[0].id, lunas: lunas };
+}
+// Pintu Kas & Jurnal: jurnalnya sudah ditulis kas.js (1 baris per akun kredit; patungan = beberapa). Di sini hanya sisi bon:
+// tiap baris kredit dialokasikan ke bon terpilih (tertua dulu) memakai sisa TERBARU dari database. Gagal di tengah → semua yang sudah
+// tertulis dibatalkan lalu error dilempar (kas.js lalu membatalkan jurnalnya).
+async function hsCatatBayarKas(bonIds, kreditRows, tanggal, catatan) {
+  var grup = await hsMuatHutangAktif();
+  var sisaMap = {}, statusLama = {}, urut = [];
+  grup.forEach(function(g) {
+    g.bons.forEach(function(x) {
+      if (bonIds.map(String).indexOf(String(x.bon.id)) !== -1) { sisaMap[x.bon.id] = x.sisa; statusLama[x.bon.id] = x.bon.status; urut.push(x.bon); }
+    });
+  });
+  urut.sort(function(a, b) { return new Date(a.tanggal) - new Date(b.tanggal); });
+  var dibuat = [];
+  try {
+    for (var k = 0; k < kreditRows.length; k++) {
+      var al = hsAlokasiBayar(urut.map(function(b) { return { id: b.id, sisa: sisaMap[b.id] }; }), kreditRows[k].nominal);
+      for (var i = 0; i < al.bagian.length; i++) {
+        var p = al.bagian[i];
+        var r = await hsCatatBayarBon(p.id, p.bagian, p.sisa, tanggal, kreditRows[k].akun_kredit_id, catatan);
+        dibuat.push({ id: r.id, bonId: p.id, lunas: r.lunas });
+        sisaMap[p.id] -= p.bagian;
+      }
+    }
+  } catch (e) {
+    for (var d = dibuat.length - 1; d >= 0; d--) {
+      try { await dbDelete('hutang_pembayaran', dibuat[d].id); } catch (e2) {}
+      if (dibuat[d].lunas) { try { await dbUpdate('hutang_bon', dibuat[d].bonId, { status: statusLama[dibuat[d].bonId] || 'belum_lunas' }); } catch (e3) {} }
+    }
+    throw e;
+  }
+  return dibuat.length;
 }
 
 // ─── RE STOCK (PO) — rekomendasi order khusus supplier Reseller,
@@ -5303,37 +5381,30 @@ async function hsSimpanBayarGabungan() {
 
   var supBayar = _hsSupplierList.find(function(x) { return x.id === supplierId; });
   try {
-    var sisaNominal = nominal;
     var terbayar = 0;
-    for (var i = 0; i < bons.length && sisaNominal > 0; i++) {
-      var b = bons[i];
-      var st = _hsSisaBon(b);
-      if (st.sisa <= 0) continue;
-      var bagian = Math.min(sisaNominal, st.sisa);
-
-      await dbInsert('hutang_pembayaran', {
-        bon_id: b.id,
-        tanggal: tanggal,
-        nominal: bagian,
-        kas_akun_id: akunK,
-        catatan: catatan,
-      });
-      await dbInsert('jurnal', {
+    var alokasi = hsAlokasiBayar(bons.map(function(x) { return { id: x.id, sisa: _hsSisaBon(x).sisa }; }), nominal);
+    for (var i = 0; i < alokasi.bagian.length; i++) {
+      var al = alokasi.bagian[i];
+      var b = bons.find(function(x) { return x.id === al.id; });
+      // Jurnal DULU, baru pembayaran bon: jurnal gagal → tidak ada yang tertulis; pembayaran gagal → jurnalnya dibatalkan.
+      var jr = await dbInsert('jurnal', {
         tanggal: tanggal,
         keterangan: 'Bayar hutang barang' + (supBayar ? ' ' + supBayar.nama : '') + (catatan ? ' — ' + catatan : ''),
         referensi: b.no_nota || null,
         tipe: 'keluar',
         akun_debit_id: akunD,
         akun_kredit_id: akunK,
-        nominal: bagian,
-        debit: bagian,
-        kredit: bagian,
+        nominal: al.bagian,
+        debit: al.bagian,
+        kredit: al.bagian,
       });
-      if (bagian >= st.sisa) {
-        await dbUpdate('hutang_bon', b.id, { status: 'lunas' });
+      try {
+        await hsCatatBayarBon(b.id, al.bagian, al.sisa, tanggal, akunK, catatan);
+      } catch (e2) {
+        try { await dbDelete('jurnal', jr[0].id); } catch (e3) {}
+        throw e2;
       }
-      sisaNominal -= bagian;
-      terbayar += bagian;
+      terbayar += al.bagian;
     }
 
     hsCloseSheet('hs-sheet-bayar-gab');
