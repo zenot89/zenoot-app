@@ -2770,6 +2770,25 @@ function kasHutangTautan() {
   return { adaHutang: true, sup: g.supplier, items: g.bons.filter(function(x) { return st.pilih[x.bon.id]; }) };
 }
 
+// ── DATA HUTANG BARANG di baris jurnal (20 Des 2026) ──────────────
+// Jurnal yang membayar bon supplier tertaut lewat hutang_pembayaran.jurnal_id. Muncul sebagai baris kecil di bawah keterangan
+// (Jurnal Harian, Arus Kas, rincian saldo akun): supplier · nomor PO/nota · sisa bon sesudah pembayaran itu. Edit nominal/akun kredit/
+// tanggal jurnal tertaut dikunci; hapus jurnal tertaut ikut membatalkan pembayaran bonnya (hsBatalkanBayarBon).
+let _kasHutangInfo = {};   // jurnal.id → [{supplier, noNota, dariPo, bonTanggal, bagian, sisa}]
+async function kasMuatInfoHutang() {
+  try { _kasHutangInfo = typeof hsInfoBayarPerJurnal === 'function' ? await hsInfoBayarPerJurnal() : {}; }
+  catch (e) { _kasHutangInfo = {}; }   // kolom jurnal_id belum ada / tabel tidak terbaca → tampilan polos seperti biasa
+}
+function _kasHutangTag(r) {
+  const info = _kasHutangInfo[r.id];
+  if (!info || !info.length) return '';
+  return info.map(x => '<small style="display:block;font-size:11px;font-weight:600;color:var(--ink3);white-space:normal">' +
+    _kasAkEsc(x.supplier) + ' · ' + _kasAkEsc(x.noNota || _kasTglPendek(x.bonTanggal)) + (x.dariPo ? ' · PO' : '') +
+    (info.length > 1 ? ' · bayar ' + fmtRpFull(x.bagian) : '') + ' · ' +
+    (x.sisa > 0 ? '<span style="color:var(--warn)">sisa ' + fmtRpFull(x.sisa) + '</span>' : '<span style="color:var(--ok)">lunas ✓</span>') +
+    '</small>').join('');
+}
+
 // ── Validasi kelompok akun sesuai tipe transaksi — jaring pengaman ──
 // Dipanggil pas SIMPAN (Tambah & Edit), bukan cuma ngandelin filter di
 // picker. Kalau ada state ganjil (misal tipe kepencet ulang tapi akun
@@ -2868,6 +2887,7 @@ async function kasSimpanJurnal() {
         debit:          kr.nominal,
         kredit:         kr.nominal,
       });
+      kr.jurnal_id = hasil[0].id;   // pasangan baris bon di hutang_pembayaran.jurnal_id
       jurnalBaru.push(hasil[0].id);
     }
     if (tautBon) {
@@ -2977,6 +2997,14 @@ async function kasUpdateJurnal() {
   const _split  = !!(window.ZENOT_PRIBADI && _rSplit && _rSplit.grup_id);   // akun terkunci → aturan kelompok per tipe tidak berlaku (kredit = Ekuitas Pribadi)
   const _vErr = _split ? null : _kasValidasiKelompokAkun(document.getElementById('kas-edit-tipe').value, _kasAkunMap[akunDId], _kasAkunMap[akunKId]);
   if (_vErr) { alert(_vErr); return; }
+  // Jurnal yang membayar bon supplier: nominal, akun kredit, dan tanggal terhubung ke baris pembayaran bon → tidak boleh diubah dari sini
+  // (bon & kas jadi tidak sinkron). Keterangan, referensi, dan akun debit tetap bebas diubah.
+  const _rTaut = id ? (_kasJurnalRaw || []).find(x => String(x.id) === String(id)) : null;
+  if (_rTaut && (_kasHutangInfo[_rTaut.id] || []).length &&
+      (Number(_rTaut.nominal) !== Number(nominal) || String(_rTaut.akun_kredit_id) !== String(akunKId) || String(_rTaut.tanggal).split('T')[0] !== tgl)) {
+    alert('Jurnal ini membayar hutang barang ' + _kasHutangInfo[_rTaut.id].map(x => x.supplier).join(', ') + '. Nominal, akun kredit, dan tanggal terhubung ke bon, jadi tidak bisa diubah di sini.\n\nKalau salah catat: hapus transaksi ini (pembayaran bonnya ikut dibatalkan), lalu catat ulang.');
+    return;
+  }
   const data = {
     tanggal:        tgl,
     keterangan:     document.getElementById('kas-edit-ket').value.trim(),
@@ -3043,6 +3071,7 @@ async function loadKasJurnal() {
       dbGet('jurnal', '&order=tanggal.desc,created_at.desc'),
       dbGetAkun('&order=kode.asc'),
       kasLogoMuat(),
+      kasMuatInfoHutang(),   // baris kecil data bon di jurnal yang membayar hutang barang
     ]);
     _kasAkunMap = {};
     (akun || []).forEach(a => { _kasAkunMap[a.id] = a; });
@@ -3257,7 +3286,7 @@ function kasRenderJurnalTabel(data) {
     return '<tr data-id="'+r.id+'">' +
       '<td style="white-space:nowrap">'+tgl+'</td>' +
       '<td class="kas-col-ref" style="color:var(--ink3);font-size:11px">'+(r.referensi||'—')+'</td>' +
-      '<td class="kas-col-ket">'+(r.keterangan||'—')+_pairTag(r)+'</td>' +
+      '<td class="kas-col-ket">'+(r.keterangan||'—')+_pairTag(r)+_kasHutangTag(r)+'</td>' +
       '<td class="kas-col-akund">'+nmD+'</td>' +
       '<td class="kas-col-akunk">'+nmK+'</td>' +
       '<td class="kas-col-debit" style="text-align:right;color:var(--ok);font-weight:600">'+fmtRp(r.debit)+'</td>' +
@@ -3384,10 +3413,21 @@ async function kasEditJurnal(id) {
 async function kasHapusDariModal() {
   var id  = document.getElementById('kas-edit-id').value;   // id jurnal = UUID (string), jangan di-parseInt
   if (!id) return;
-  confirmDelete('YAKIN HAPUS TRANSAKSI INI?', async () => {
+  var info = _kasHutangInfo[id] || [];
+  var pesan = info.length
+    ? 'Jurnal ini membayar hutang barang ' + info.map(function(x) { return x.supplier + ' (' + (x.noNota || _kasTglPendek(x.bonTanggal)) + ')'; }).join(', ') + '. Menghapusnya juga MEMBATALKAN pembayaran bon itu: sisa hutang barang kembali. Yakin hapus?'
+    : 'YAKIN HAPUS TRANSAKSI INI?';
+  confirmDelete(pesan, async () => {
     try {
+      const tertaut = info.length ? await hsAmbilBayarJurnal(id) : [];   // diambil SEBELUM jurnal dihapus (sesudahnya jurnal_id jadi NULL)
       await dbDelete('jurnal', id, true);   // true = error kalau 0 baris terhapus (lihat dbDelete)
       hideModal('modal-kas-transaksi');
+      if (tertaut.length) {
+        try {
+          await hsBatalkanBayarBon(tertaut);
+          if (typeof loadHutangSupplier === 'function') loadHutangSupplier();
+        } catch (e2) { alert('Jurnal sudah terhapus, tetapi pembayaran bonnya gagal dibatalkan: ' + e2.message + '\nPeriksa Hutang Barang › Riwayat Bayar.'); }
+      }
       loadKasJurnal();
     } catch(e) { alert('Gagal hapus: ' + e.message); }
   });
@@ -3539,6 +3579,7 @@ async function _kasExecLaporan() {
       dbGet('jurnal', '&order=tanggal.desc,created_at.desc'),   // urutan sama dengan tab Jurnal (terbaru di atas): data ini dipakai bersama tabel Jurnal
       dbGetAkun('&order=kode.asc'),
       kasLogoMuat(),   // Arus Kas memakai chip akun berlogo
+      kasMuatInfoHutang(),
     ]);
     _kasAkunMap = {};
     (akun || []).forEach(a => { _kasAkunMap[a.id] = a; });
@@ -3789,7 +3830,7 @@ function _kasRenderArusTabel() {
     const akunBadge = _kasAkunBadgeHtml(akunLawan, 'font-size:10px;padding:1px 6px 1px 3px');
     return '<tr>' +
       '<td style="white-space:nowrap">'+tgl+'</td>' +
-      '<td>'+(r.keterangan||'—')+'</td>' +
+      '<td>'+(r.keterangan||'—')+_kasHutangTag(r)+'</td>' +
       '<td>'+akunBadge+'</td>' +
       '<td style="text-align:right;color:var(--ok)">'+(isMasuk ? fmtRp(n) : '—')+'</td>' +
       '<td style="text-align:right;color:var(--danger)">'+(!isMasuk ? fmtRp(n) : '—')+'</td>' +
@@ -3968,7 +4009,7 @@ function kasTipeSaldoDetail(id) {
     var lawan = _kasAkunMap[masuk ? r.akun_kredit_id : r.akun_debit_id];
     var tg = String(r.tanggal || '').split('-'), tgl = tg.length === 3 ? tg[2] + '/' + tg[1] + '/' + tg[0].slice(2) : '—';
     return { html: '<div style="padding:9px 4px;border-bottom:1px solid var(--ovl-0_06)"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + _kasAkEsc(lawan ? lawan.nama : '—') + (r.keterangan ? ' <span style="color:var(--ink3)">· ' + _kasAkEsc(r.keterangan) + '</span>' : '') + '</div>' +
-      '<div style="flex-shrink:0;font-size:14px;font-weight:700;color:' + (masuk ? 'var(--ok)' : 'var(--danger)') + '">' + (masuk ? '+' : '-') + fmtRpFull(n) + '</div></div>' +
+      '<div style="flex-shrink:0;font-size:14px;font-weight:700;color:' + (masuk ? 'var(--ok)' : 'var(--danger)') + '">' + (masuk ? '+' : '-') + fmtRpFull(n) + '</div></div>' + _kasHutangTag(r) +
       '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink3)"><span>' + tgl + '</span><span>saldo ' + rf(run) + '</span></div></div>' };
   }).reverse().map(function(x) { return x.html; }).join('') || '<div style="padding:24px 4px;text-align:center;color:var(--ink3)">Belum ada transaksi di akun ini</div>';
   sh.innerHTML = '<div style="padding:8px 0 0"><div style="width:40px;height:4px;border-radius:2px;background:var(--ink4);margin:0 auto 10px"></div>' +

@@ -1216,8 +1216,17 @@ function hsAlokasiBayar(items, nominal) {
   return { bagian: bagian, sisaNominal: sisaNominal };
 }
 // Tulis 1 pembayaran bon + tandai lunas kalau sisanya habis. Kalau penandaan lunas gagal, baris pembayarannya dibatalkan.
-async function hsCatatBayarBon(bonId, bagian, sisaSebelum, tanggal, kasAkunId, catatan) {
-  var r = await dbInsert('hutang_pembayaran', { bon_id: bonId, tanggal: tanggal, nominal: bagian, kas_akun_id: kasAkunId, catatan: catatan });
+// jurnalId = baris jurnal kas yang jadi pasangan pembayaran ini (hutang_pembayaran.jurnal_id) → Kas & Jurnal bisa menampilkan data bon-nya,
+// dan menghapus jurnal itu membatalkan pembayarannya. Kolom belum ada (migrasi belum dijalankan) → tetap tersimpan, tanpa tautan.
+async function hsCatatBayarBon(bonId, bagian, sisaSebelum, tanggal, kasAkunId, catatan, jurnalId) {
+  var baris = { bon_id: bonId, tanggal: tanggal, nominal: bagian, kas_akun_id: kasAkunId, catatan: catatan, jurnal_id: jurnalId || null };
+  var r;
+  try { r = await dbInsert('hutang_pembayaran', baris); }
+  catch (e) {
+    if (!/jurnal_id/i.test((e && e.message) || '')) throw e;
+    delete baris.jurnal_id;
+    r = await dbInsert('hutang_pembayaran', baris);
+  }
   var lunas = bagian >= sisaSebelum;
   if (lunas) {
     try { await dbUpdate('hutang_bon', bonId, { status: 'lunas' }); }
@@ -1225,7 +1234,7 @@ async function hsCatatBayarBon(bonId, bagian, sisaSebelum, tanggal, kasAkunId, c
   }
   return { id: r[0].id, lunas: lunas };
 }
-// Pintu Kas & Jurnal: jurnalnya sudah ditulis kas.js (1 baris per akun kredit; patungan = beberapa). Di sini hanya sisi bon:
+// Pintu Kas & Jurnal: jurnalnya sudah ditulis kas.js (1 baris per akun kredit; patungan = beberapa; id-nya di kreditRows[i].jurnal_id). Di sini hanya sisi bon:
 // tiap baris kredit dialokasikan ke bon terpilih (tertua dulu) memakai sisa TERBARU dari database. Gagal di tengah → semua yang sudah
 // tertulis dibatalkan lalu error dilempar (kas.js lalu membatalkan jurnalnya).
 async function hsCatatBayarKas(bonIds, kreditRows, tanggal, catatan) {
@@ -1243,7 +1252,7 @@ async function hsCatatBayarKas(bonIds, kreditRows, tanggal, catatan) {
       var al = hsAlokasiBayar(urut.map(function(b) { return { id: b.id, sisa: sisaMap[b.id] }; }), kreditRows[k].nominal);
       for (var i = 0; i < al.bagian.length; i++) {
         var p = al.bagian[i];
-        var r = await hsCatatBayarBon(p.id, p.bagian, p.sisa, tanggal, kreditRows[k].akun_kredit_id, catatan);
+        var r = await hsCatatBayarBon(p.id, p.bagian, p.sisa, tanggal, kreditRows[k].akun_kredit_id, catatan, kreditRows[k].jurnal_id);
         dibuat.push({ id: r.id, bonId: p.id, lunas: r.lunas });
         sisaMap[p.id] -= p.bagian;
       }
@@ -1256,6 +1265,53 @@ async function hsCatatBayarKas(bonIds, kreditRows, tanggal, catatan) {
     throw e;
   }
   return dibuat.length;
+}
+
+// ─── Kas & Jurnal membaca / membalik pembayaran bon lewat hutang_pembayaran.jurnal_id ───
+// Peta jurnal.id → [{supplier, noNota, dariPo, bonTanggal, bagian, sisa}] untuk semua jurnal yang membayar bon (satu jurnal bisa
+// membayar beberapa bon). sisa = sisa bon SESUDAH pembayaran itu (pembayaran urut tanggal lalu id). Melempar error kalau kolom jurnal_id belum ada.
+async function hsInfoBayarPerJurnal() {
+  var bayar = await dbGet('hutang_pembayaran', '&jurnal_id=not.is.null');
+  if (!bayar || !bayar.length) return {};
+  var ids = bayar.map(function(p) { return p.bon_id; }).filter(function(v, i, a) { return a.indexOf(v) === i; }).join(',');
+  var d = await Promise.all([
+    dbGet('hutang_bon', '&id=in.(' + ids + ')'),
+    dbGet('hutang_pembayaran', '&bon_id=in.(' + ids + ')'),
+    dbGet('hutang_supplier', '&order=nama.asc'),
+  ]);
+  var bons = d[0] || [], semua = d[1] || [], supplier = d[2] || [];
+  var peta = {};
+  bayar.forEach(function(p) {
+    var bon = bons.find(function(b) { return b.id === p.bon_id; });
+    if (!bon) return;
+    var sup = supplier.find(function(x) { return x.id === bon.supplier_id; });
+    var terbayar = semua.filter(function(x) { return x.bon_id === bon.id && (x.tanggal < p.tanggal || (x.tanggal === p.tanggal && x.id <= p.id)); })
+      .reduce(function(t, x) { return t + (x.nominal || 0); }, 0);
+    (peta[p.jurnal_id] = peta[p.jurnal_id] || []).push({
+      supplier: sup ? sup.nama : '—', noNota: bon.no_nota || null, dariPo: !!bon.dari_po, bonTanggal: bon.tanggal,
+      bagian: p.nominal || 0, sisa: Math.max(0, (bon.total || 0) - terbayar),
+    });
+  });
+  return peta;
+}
+// Pembayaran bon yang tertaut ke sebuah jurnal. Diambil kas.js SEBELUM jurnal dihapus (sesudahnya jurnal_id jadi NULL).
+async function hsAmbilBayarJurnal(jurnalId) {
+  return await dbGet('hutang_pembayaran', '&jurnal_id=eq.' + jurnalId);
+}
+// Batalkan pembayaran bon itu: hapus barisnya; bon yang tadinya lunas kembali 'belum_lunas' kalau sisanya jadi > 0 lagi.
+async function hsBatalkanBayarBon(daftar) {
+  var bonIds = [];
+  for (var i = 0; i < daftar.length; i++) {
+    await dbDelete('hutang_pembayaran', daftar[i].id);
+    if (bonIds.indexOf(daftar[i].bon_id) === -1) bonIds.push(daftar[i].bon_id);
+  }
+  for (var j = 0; j < bonIds.length; j++) {
+    var rows = await dbGet('hutang_bon', '&id=eq.' + bonIds[j]);
+    var bon = rows && rows[0];
+    if (!bon || bon.status !== 'lunas') continue;
+    var bayar = await dbGet('hutang_pembayaran', '&bon_id=eq.' + bonIds[j]);
+    if (_hsSisaDari(bon, bayar || []).sisa > 0) await dbUpdate('hutang_bon', bon.id, { status: 'belum_lunas' });
+  }
 }
 
 // ─── RE STOCK (PO) — rekomendasi order khusus supplier Reseller,
@@ -5399,7 +5455,7 @@ async function hsSimpanBayarGabungan() {
         kredit: al.bagian,
       });
       try {
-        await hsCatatBayarBon(b.id, al.bagian, al.sisa, tanggal, akunK, catatan);
+        await hsCatatBayarBon(b.id, al.bagian, al.sisa, tanggal, akunK, catatan, jr[0].id);
       } catch (e2) {
         try { await dbDelete('jurnal', jr[0].id); } catch (e3) {}
         throw e2;
