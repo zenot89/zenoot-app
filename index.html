@@ -88,6 +88,7 @@
       <button class="nav-item" onclick="gotoPage('cost-produksi',this)"><span class="ni-icon"><i class="ti ti-chart-donut"></i></span><span class="ni-label">Cost Produksi</span></button>
       <button class="nav-item" onclick="gotoPage('hutang-supplier',this)"><span class="ni-icon"><i class="ti ti-truck-delivery"></i></span><span class="ni-label">Hutang Barang</span></button>
       <button class="nav-item" onclick="gotoPage('keuangan',this)"><span class="ni-icon"><i class="ti ti-building-bank"></i></span><span class="ni-label">Hutang Aing</span></button>
+      <button class="nav-item" onclick="gotoPage('tagihan',this)"><span class="ni-icon"><i class="ti ti-calendar-due"></i></span><span class="ni-label">Tagihan</span></button>
       <button class="nav-item" onclick="gotoPage('penutupan-periode',this)"><span class="ni-icon"><i class="ti ti-calendar-check"></i></span><span class="ni-label">Penutupan Periode</span></button>
     </div>
   </div>
@@ -150,6 +151,10 @@
     <button class="hamburger" id="btn-hamburger" onclick="toggleSidebar()" aria-label="Menu">
       <i class="ti ti-menu-2"></i>
     </button>
+    <button class="tagihan-btn" id="btn-tagihan" onclick="tgBuka()" aria-label="Tagihan" title="Tagihan">
+      <img src="assets/img/tagihan-icon.png" alt="">
+      <span class="tagihan-badge" id="tagihan-badge" style="display:none"></span>
+    </button>
     <div class="topbar-title-lockup" style="display:flex;align-items:center;gap:8px;min-width:0">
       <img id="topbar-gadag-img" src="assets/img/gadag-icon.png" alt="Gadag" style="display:none;width:28px;height:28px;object-fit:contain;flex-shrink:0">
       <div>
@@ -169,6 +174,7 @@
     <div id="page-restock" class="page"></div>
     <div id="page-stok-masuk" class="page"></div>
     <div id="page-keuangan-pribadi" class="page"></div>
+    <div id="page-tagihan" class="page"></div>
     <div id="page-kas" class="page"></div>
     <div id="page-gadag" class="page"></div>
     <div id="page-jurnal-penjualan" class="page"></div>
@@ -233,7 +239,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261223-d01ed6819c8f';
+  window.APP_BUILD = '20261218-90d09f550d16';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible
@@ -242,7 +248,7 @@
     var v = window.APP_BUILD;
     var scripts = [
       'dialog.js','rough-ui.js','supabase.js','app.js','periode-picker.js','dashboard.js',
-      'produk.js','stok.js','discontinue.js','restock.js','stok-masuk.js','kas.js','keuangan-pribadi.js','gadag.js',
+      'produk.js','stok.js','discontinue.js','restock.js','stok-masuk.js','kas.js','keuangan-pribadi.js','tagihan.js','gadag.js',
       'jurnal-penjualan.js','produk-terjual.js',
       'channel-master.js',
       'shopee-auth.js','shopee-sync.js','networth.js',

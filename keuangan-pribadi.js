@@ -59,7 +59,8 @@ function _kpEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').re
 
 // Hitung seluruh angka halaman (fungsi murni → mudah diuji).
 //   akun: kas_akun[] (kedua buku), jurnal: jurnal[] (kedua buku), anggaran: kas_anggaran[] (hanya bila periode = 1 bulan penuh, selain itu []), rng: rentang zpRange() periode terpilih (null = Semua)
-function kpHitung(akun, jurnal, anggaran, rng) {
+function kpHitung(akun, jurnal, anggaran, rng, entitas) {
+  var ent = entitas || 'pribadi';   // buku yang dihitung; modul Tagihan memakai 'usaha' untuk Tagihan Usaha
   var akunMap = {};
   (akun || []).forEach(function(a) { akunMap[a.id] = a; });
   var sal = {};   // saldo per akun pribadi: { d, k, real (beban periode terpilih) }
@@ -72,15 +73,15 @@ function kpHitung(akun, jurnal, anggaran, rng) {
     if (aD && aD.peran === 'prive' && bulan) priveBulan += n;
     if (aK && aK.peran === 'modal_disetor' && bulan) modalBulan += n;
     // buku pribadi
-    if (aD && aD.entitas === 'pribadi') { var x = sal[aD.id] || (sal[aD.id] = { d: 0, k: 0, real: 0 }); x.d += n; if (bulan && aD.kelompok === 'beban') x.real += n; }
-    if (aK && aK.entitas === 'pribadi') { var y = sal[aK.id] || (sal[aK.id] = { d: 0, k: 0, real: 0 }); y.k += n; }
+    if (aD && aD.entitas === ent) { var x = sal[aD.id] || (sal[aD.id] = { d: 0, k: 0, real: 0 }); x.d += n; if (bulan && aD.kelompok === 'beban') x.real += n; }
+    if (aK && aK.entitas === ent) { var y = sal[aK.id] || (sal[aK.id] = { d: 0, k: 0, real: 0 }); y.k += n; }
   });
   var ang = {};
   (anggaran || []).forEach(function(a) { ang[a.akun_id] = (ang[a.akun_id] || 0) + (Number(a.nominal) || 0); });
 
   var out = { aset: [], kwj: [], beban: [], kas: 0, asetTotal: 0, kwjTotal: 0, keluar: 0, anggaranTotal: 0, prive: priveBulan, modal: modalBulan };
   (akun || []).forEach(function(a) {
-    if (a.entitas !== 'pribadi' || a.peran) return;   // akun khusus (Ekuitas Pribadi) bukan rekening / beban
+    if (a.entitas !== ent || a.peran) return;   // akun khusus (Ekuitas Pribadi) bukan rekening / beban
     var s = sal[a.id] || { d: 0, k: 0, real: 0 };
     if (!akunAktif(a) && !s.d && !s.k && !s.real) return;   // rekening / akun yang diarsipkan & kosong tidak ikut daftar
     if (a.kelompok === 'aset') {

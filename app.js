@@ -204,6 +204,7 @@ var pageMap = {
   'kas':                { title:window.innerWidth <= 900 ? 'Kas & Jurnal Usaha' : 'Kas & Jurnal', sub:'pencatatan arus kas harian'     },
   'keuangan-pribadi':   { title:'Keuangan Pribadi',    sub:'uang pribadi, terpisah dari usaha',
     hint:'<b>Buku Pribadi</b> — uang pribadi kamu, terpisah dari usaha. Uang yang diambil dari usaha tercatat sebagai <b>Prive</b> di buku usaha dan sebagai pemasukan (Ekuitas Pribadi) di sini. Catat transaksi pribadi lewat <b>Kas &amp; Jurnal</b> (buku Pribadi).<br><br><b>Saldo Kas Pribadi</b> = uang pribadi yang benar-benar kamu pegang. Supaya akurat: <b>Ambil Prive</b> ke Kas Pribadi, lalu bayar pengeluaran pribadi dari Kas Pribadi. Uang yang sudah ada sebelumnya dicatat sekali sebagai <b>Uang Masuk</b> buku Pribadi, Kredit <b>Saldo Awal Pribadi</b>.' },
+  'tagihan':            { title:'Tagihan',              sub:'jatuh tempo & pembayaran kewajiban usaha' },
   'tagihan-pribadi':    { title:'Tagihan',              sub:'jatuh tempo & pembayaran kewajiban pribadi' },
   'rekening-pribadi':   { title:'Kas & Rekening Pribadi', sub:'saldo semua kas & rekening pribadi' },
   'kewajiban-pribadi':  { title:'Kewajiban Pribadi',     sub:'utang, limit & jatuh tempo pribadi' },

@@ -4028,7 +4028,7 @@ function _zdKasCicilan(hutangRows, akunMap, jr, today, horizon) {
       left -= need;
       if (akun) saldo[akun.id] = left;
       out.items.push({ tgl: due, amt: need, sup: String(h.kreditur || 'HUTANG').toUpperCase(), bonId: null, jenis: 'cicilan',
-        label: 'Cicilan · tgl ' + hari });
+        label: 'Cicilan · tgl ' + hari, hid: h.id });   // hid = id pinjaman (dipakai Tagihan untuk satu baris per pinjaman)
       adaItem = true;
     }
     if (!akun && adaItem) out.tanpaAkun++;                              // hanya dilaporkan kalau memang ikut terhitung

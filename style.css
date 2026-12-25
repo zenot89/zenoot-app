@@ -202,6 +202,40 @@ body{
 /* Sembunyikan saat sidebar terbuka (di-toggle via JS, class sebagai fallback) */
 .hamburger.hb-hidden{display:none !important}
 
+/* ─── TOMBOL TAGIHAN — kotak membulat di kiri hamburger, mobile only (aturan tampilnya sama dengan .hamburger) ── */
+.tagihan-btn{
+  display:none;
+  position:fixed;
+  top:calc(10px + env(safe-area-inset-top, 0px));
+  right:54px;
+  width:44px;height:32px;
+  padding:0;margin:0;
+  background:var(--cream2);
+  border:1px solid var(--ink4);
+  border-radius:8px;
+  cursor:pointer;
+  -webkit-align-items:center;align-items:center;
+  -webkit-justify-content:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  -webkit-flex-shrink:0;flex-shrink:0;
+  z-index:300;
+}
+.tagihan-btn img{width:32px;height:auto;display:block;pointer-events:none}
+.tagihan-btn:active{opacity:.6;transform:scale(.95)}
+.tagihan-badge{
+  position:absolute;top:-7px;right:-7px;
+  min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;
+  border-radius:9px;background:var(--danger);color:#fff;
+  font-size:10px;font-weight:800;line-height:1;
+  display:flex;align-items:center;justify-content:center;
+  pointer-events:none;
+}
+/* ikut hilang saat sidebar terbuka (hamburger diberi .hb-hidden oleh JS) dan di halaman Tagihan sendiri */
+.hamburger.hb-hidden + .tagihan-btn{display:none !important}
+body[data-page="tagihan"] .tagihan-btn,
+body[data-page="tagihan-pribadi"] .tagihan-btn{display:none !important}
+
 .sidebar-overlay{
   display:none;position:fixed;inset:0;
   background:rgba(0,0,0,.6);z-index:150;
@@ -900,6 +934,7 @@ input[type="number"]{-moz-appearance:textfield;appearance:textfield;}
 }
 @media (max-width:900px){
   .hamburger{display:-webkit-flex;display:flex}
+  .tagihan-btn{display:-webkit-flex;display:flex}
   .sidebar{
     position:fixed;top:0;right:0;height:100vh;height:100dvh;
     -webkit-transform:translateX(100%);transform:translateX(100%);
@@ -923,7 +958,7 @@ input[type="number"]{-moz-appearance:textfield;appearance:textfield;}
     position:relative;
   }
   .main{width:100%}
-  .topbar{padding:10px 52px 10px 14px;padding-top:calc(10px + env(safe-area-inset-top, 0px))}
+  .topbar{padding:10px 104px 10px 14px;padding-top:calc(10px + env(safe-area-inset-top, 0px))}   /* 104 = hamburger 52 + tombol Tagihan 52 */
   .topbar::before{display:none}
   .page-title{font-size:18px;padding-left:0}
   .page-sub{padding-left:0}
@@ -956,6 +991,8 @@ input[type="number"]{-moz-appearance:textfield;appearance:textfield;}
     display:-webkit-flex !important;
     display:flex !important;
   }
+  .tagihan-btn{display:-webkit-flex !important;display:flex !important}
+  .topbar{padding-right:104px}
   /* Sidebar harus tetap fixed overlay di landscape touch */
   .sidebar{
     position:fixed;top:0;right:0;
