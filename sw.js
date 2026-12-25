@@ -53,7 +53,7 @@ var NO_CACHE_PATTERNS = ['index.html'];
 // 2. Copy hasilnya ke baris JS_CACHE di bawah.
 // 3. Upload sw.js → browser deteksi SW berubah → auto update tanpa Ctrl+Shift+R.
 // ─────────────────────────────────────────────────────────────
-var JS_CACHE = 'zenot-js-20261225-cbd0d6993cde'; // Price List dipindah ke halaman Channel (harga manual per channel) — price-list.js dihapus
+var JS_CACHE = 'zenot-js-20261225-138e439a5abf'; // Price List dipindah ke halaman Channel (harga manual per channel) — price-list.js dihapus
 
 // ─── SKIP WAITING ────────────────────────────────────────────
 self.addEventListener('message', function(e) {
