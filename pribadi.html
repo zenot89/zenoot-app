@@ -48,6 +48,7 @@
     '}';   /* HP portrait: font tabel Cash Jurnal lebih besar, kategori tanpa kotak */   /* HP: tombol Buku hilang, jadi Refresh | Bulan | Jurnal Harian satu baris */
   document.head.appendChild(st);
   function navKas() { return tag('.nav-item[onclick*="gotoPage(\'kas\'"]'); }
+  window.bukaCashPribadi = function () { if (typeof gotoPage === 'function') gotoPage('kas', navKas()); };   /* klik header sidebar */
   document.addEventListener('zenot:page', function (e) {
     var pg = e && e.detail && e.detail.page;
     if (pg && ALLOW.indexOf(pg) === -1 && typeof gotoPage === 'function') gotoPage('kas', navKas());
@@ -86,11 +87,11 @@
       <line x1="5.5" y1="1.5" x2="5.5" y2="14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
     </svg>
   </button>
-  <div class="logo-block" onclick="gotoPage('dashboard',null)" style="cursor:pointer" title="Ke Dashboard">
-    <img src="assets/img/logo.png" alt="zenOt" class="logo-img">
+  <div class="logo-block" onclick="bukaCashPribadi()" style="cursor:pointer" title="Cash Pribadi">
+    <img src="assets/icons/icon-pribadi-192.png" alt="Pribadi" class="logo-img logo-img-pribadi">
     <div class="logo-text-group">
-      <span class="logo-name">zenOt</span>
-      <span class="logo-tag">store operations</span>
+      <span class="logo-name logo-name-pribadi">Pribadi</span>
+      <span class="logo-tag">jurnal cash pribadi</span>
     </div>
   </div>
 
@@ -281,7 +282,7 @@
   // Cara update versi (wajib setiap deploy baru):
   //   Ganti angka di bawah dengan Date.now() SEKALI saat deploy, lalu commit.
   //   Contoh: window.APP_BUILD = '20260929-0037-dialog'; // ← aktif
-  window.APP_BUILD = '20261225-138e439a5abf';
+  window.APP_BUILD = '20261218-90d09f550d16';
 </script>
 <script>
   // Sequential script loader — iOS Safari compatible

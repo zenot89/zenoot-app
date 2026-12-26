@@ -20,9 +20,17 @@ var _TG_ROOT    = 'page-' + _TG_PAGE;
   if (!root) return;
   root.innerHTML = `
   <style>
-    #${_TG_ROOT} td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
     #${_TG_ROOT} .tg-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
-    #${_TG_ROOT} .tg-chip { font-size:11px; font-weight:700; }
+    /* Daftar = baris fleksibel, BUKAN <table>: tabel melebar melewati layar HP (nominal & tombol Bayar terpotong). Kiri membungkus, kanan tetap utuh. */
+    #${_TG_ROOT} .tg-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--ink4); }
+    #${_TG_ROOT} .tg-row:last-child { border-bottom:none; }
+    #${_TG_ROOT} .tg-main { flex:1 1 auto; min-width:0; }
+    #${_TG_ROOT} .tg-nama { font-weight:700; font-size:14px; line-height:1.25; overflow-wrap:anywhere; }
+    #${_TG_ROOT} .tg-ket { font-size:12px; color:var(--ink3); margin-top:2px; line-height:1.35; }
+    #${_TG_ROOT} .tg-chip { font-size:11px; font-weight:700; margin-top:3px; }
+    #${_TG_ROOT} .tg-side { flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:6px; text-align:right; }
+    #${_TG_ROOT} .tg-nom { font-weight:800; font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    #${_TG_ROOT} .tg-kosong { padding:14px 0; color:var(--ink3); font-style:italic; font-size:13px; line-height:1.4; }
   </style>
   <div class="zd-tabbar" role="tablist">
     <div class="zd-tabbar-left"><button class="btn btn-sm" onclick="tgLoad()" title="Refresh"><i class="ti ti-refresh"></i></button></div>
@@ -37,13 +45,13 @@ var _TG_ROOT    = 'page-' + _TG_PAGE;
   </div>
   <div class="card" style="margin-bottom:12px">
     <div class="card-title"><i class="ti ti-calendar-due"></i> Tagihan</div>
-    <table class="tbl"><tbody id="tg-tbody"><tr><td style="color:var(--ink3);font-style:italic">Memuat...</td></tr></tbody></table>
+    <div id="tg-tbody"><div class="tg-kosong">Memuat...</div></div>
   </div>
   </div>
   <div class="zd-tab-panel" id="tg-tab-riwayat">
   <div class="card">
     <div class="card-title"><i class="ti ti-history"></i> Riwayat Pembayaran</div>
-    <table class="tbl"><tbody id="tg-riwayat"><tr><td style="color:var(--ink3);font-style:italic">Memuat...</td></tr></tbody></table>
+    <div id="tg-riwayat"><div class="tg-kosong">Memuat...</div></div>
   </div>
   </div>
 `;
@@ -124,11 +132,11 @@ function tgBarisHtml(x) {
     : x.sisaHari < 0 ? 'Lewat ' + (-x.sisaHari) + ' hari'
     : x.sisaHari === 0 ? 'Jatuh tempo hari ini' : 'H-' + x.sisaHari;
   var ket = x.jenis === 'cicilan' ? x.ket + ' · jatuh tempo ' + _tgTgl(x.tanggal) : x.ket;
-  return '<tr><td>' + _kpEsc(x.nama)
-    + '<div style="font-size:11px;color:var(--ink3);margin-top:2px">' + _kpEsc(ket) + '</div>'
-    + '<div class="tg-chip" style="color:' + warna + '">' + status + '</div></td>'
-    + '<td class="num"><div style="font-weight:700">' + _kpRp(x.tagihan) + '</div>'
-    + (x.tagihan > 0 ? '<button class="btn btn-sm" style="margin-top:4px" onclick="tgBayar(\'' + x.jenis + '\')"><i class="ti ti-cash"></i> Bayar</button>' : '') + '</td></tr>';
+  return '<div class="tg-row"><div class="tg-main"><div class="tg-nama">' + _kpEsc(x.nama) + '</div>'
+    + '<div class="tg-ket">' + _kpEsc(ket) + '</div>'
+    + '<div class="tg-chip" style="color:' + warna + '">' + status + '</div></div>'
+    + '<div class="tg-side"><div class="tg-nom">' + _kpRp(x.tagihan) + '</div>'
+    + (x.tagihan > 0 ? '<button class="btn btn-sm" onclick="tgBayar(\'' + x.jenis + '\')"><i class="ti ti-cash"></i> Bayar</button>' : '') + '</div></div>';
 }
 
 function tgRender(h, jurnal, akunRows) {
@@ -144,12 +152,13 @@ function tgRender(h, jurnal, akunRows) {
   if (h.barang && h.barang.length) {   // ringkasan Hutang Barang (Usaha): tanpa tanggal, buka halaman Hutang Barang
     var sisa = h.barang.reduce(function(t, g) { return t + g.totalSisa; }, 0);
     var nBon = h.barang.reduce(function(t, g) { return t + g.bons.length; }, 0);
-    baris.push('<tr><td>Hutang Barang<div style="font-size:11px;color:var(--ink3);margin-top:2px">' + h.barang.length + ' supplier · ' + nBon + ' bon belum lunas (tanpa tanggal jatuh tempo)</div></td>'
-      + '<td class="num"><div style="font-weight:700">' + _kpRp(sisa) + '</div><button class="btn btn-sm" style="margin-top:4px" onclick="tgBayar(\'barang\')"><i class="ti ti-truck-delivery"></i> Buka</button></td></tr>');
+    baris.push('<div class="tg-row"><div class="tg-main"><div class="tg-nama">Hutang Barang</div>'
+      + '<div class="tg-ket">' + h.barang.length + ' supplier · ' + nBon + ' bon belum lunas (tanpa tanggal jatuh tempo)</div></div>'
+      + '<div class="tg-side"><div class="tg-nom">' + _kpRp(sisa) + '</div><button class="btn btn-sm" onclick="tgBayar(\'barang\')"><i class="ti ti-truck-delivery"></i> Buka</button></div></div>');
   }
   var tb = document.getElementById('tg-tbody');
   if (tb) tb.innerHTML = baris.length ? baris.join('') :
-    '<tr><td style="color:var(--ink3);font-style:italic">Belum ada tagihan. Atur tanggal jatuh tempo di Kas & Jurnal › Kelola Akun › edit akun Kewajiban › Jatuh Tempo Tagihan' + (_TG_PRIBADI ? '' : ', atau isi jadwal cicilan di Hutang Aing') + '.</td></tr>';
+    '<div class="tg-kosong">Belum ada tagihan. Atur tanggal jatuh tempo di Kas & Jurnal › Kelola Akun › edit akun Kewajiban › Jatuh Tempo Tagihan' + (_TG_PRIBADI ? '' : ', atau isi jadwal cicilan di Hutang Aing') + '.</div>';
 
   var akunMap = {}; (akunRows || []).forEach(function(a) { akunMap[a.id] = a; });
   var bayar = (jurnal || []).filter(function(r) { return h.akunRiwayat[String(r.akun_debit_id)]; }).slice().reverse().slice(0, 15);
@@ -157,9 +166,10 @@ function tgRender(h, jurnal, akunRows) {
   if (rb) rb.innerHTML = bayar.length ? bayar.map(function(r) {
     var lawan = akunMap[r.akun_kredit_id], tg = String(r.tanggal || '').split('-');
     var tgl = tg.length === 3 ? tg[2] + '/' + tg[1] + '/' + tg[0].slice(2) : '—';
-    return '<tr><td>' + _kpEsc(h.akunRiwayat[String(r.akun_debit_id)]) + '<div style="font-size:11px;color:var(--ink3)">' + tgl + ' · dari ' + _kpEsc(lawan ? lawan.nama : '—') + '</div></td>'
-      + '<td class="num">' + _kpRp(r.nominal || r.debit || 0) + '</td></tr>';
-  }).join('') : '<tr><td style="color:var(--ink3);font-style:italic">Belum ada pembayaran tercatat</td></tr>';
+    return '<div class="tg-row"><div class="tg-main"><div class="tg-nama">' + _kpEsc(h.akunRiwayat[String(r.akun_debit_id)]) + '</div>'
+      + '<div class="tg-ket">' + tgl + ' · dari ' + _kpEsc(lawan ? lawan.nama : '—') + '</div></div>'
+      + '<div class="tg-side"><div class="tg-nom">' + _kpRp(r.nominal || r.debit || 0) + '</div></div></div>';
+  }).join('') : '<div class="tg-kosong">Belum ada pembayaran tercatat</div>';
 }
 
 async function tgLoad() {

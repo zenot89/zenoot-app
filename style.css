@@ -305,6 +305,9 @@ body[data-page="tagihan-pribadi"] .tagihan-btn{display:none !important}
   font-family:var(--f2);letter-spacing:-.3px;line-height:1.1;
   white-space:nowrap;
 }
+/* Header sidebar app Pribadi: baris 1 besar kapital, baris 2 kecil; ikon kotak membulat (bukan oval) */
+.logo-img-pribadi{border-radius:8px;opacity:1}
+.logo-name-pribadi{font-size:21px;letter-spacing:.08em;text-transform:uppercase;font-weight:800}
 .logo-tag{
   font-size:9.5px;color:var(--ink3);
   display:block;
@@ -959,6 +962,7 @@ input[type="number"]{-moz-appearance:textfield;appearance:textfield;}
   }
   .main{width:100%}
   .topbar{padding:10px 104px 10px 14px;padding-top:calc(10px + env(safe-area-inset-top, 0px))}   /* 104 = hamburger 52 + tombol Tagihan 52 */
+  body[data-page="tagihan"] .topbar,body[data-page="tagihan-pribadi"] .topbar{padding-right:52px}   /* tombol Tagihan hilang di halaman ini */
   .topbar::before{display:none}
   .page-title{font-size:18px;padding-left:0}
   .page-sub{padding-left:0}
@@ -993,6 +997,7 @@ input[type="number"]{-moz-appearance:textfield;appearance:textfield;}
   }
   .tagihan-btn{display:-webkit-flex !important;display:flex !important}
   .topbar{padding-right:104px}
+  body[data-page="tagihan"] .topbar,body[data-page="tagihan-pribadi"] .topbar{padding-right:52px}
   /* Sidebar harus tetap fixed overlay di landscape touch */
   .sidebar{
     position:fixed;top:0;right:0;
