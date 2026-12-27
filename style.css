@@ -4622,6 +4622,29 @@ input[type="month"]::-webkit-calendar-picker-indicator {
 .kas-brimo-sumber-chip b { font-size: 13px; color: var(--ink); }
 .kas-brimo-sumber-empty { font-size: 12px; color: var(--ink3); padding: 4px; }
 
+/* Bayar Tagihan: rincian yang dibayar + pilihan Penuh / Sebagian / Lunasi (kas.js: _kasBayarRincianHtml) — layar nominal HP & modal laptop */
+#kas-brimo-rincian { flex-shrink: 0; }
+#kas-brimo-rincian:empty { display: none; }
+.kas-bri-box { margin: 8px 14px 4px; padding: 10px 12px; border: 1px solid var(--ovl-0_1); border-radius: 10px; background: var(--cream2); }
+.kas-bri-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.kas-bri-nama { font-size: 14px; font-weight: 800; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.kas-bri-nom { font-size: 14px; font-weight: 800; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kas-bri-ket { font-size: 11px; color: var(--ink3); margin-top: 2px; line-height: 1.35; }
+.kas-bri-pilih { display: flex; gap: 6px; margin-top: 8px; }
+.kas-bri-btn { flex: 1; height: 34px; border: 1px solid var(--ovl-0_1); border-radius: 8px; background: transparent; color: var(--ink2); font: 700 12px var(--f); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.kas-bri-btn.aktif { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+.kas-bri-lunasi { display: block; margin-top: 6px; padding: 0; border: none; background: none; color: var(--dash-blue); font: 700 11px var(--f); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.kas-bri-lunasi.aktif { text-decoration: underline; }
+.kas-bri-status { font-size: 12px; font-weight: 700; margin-top: 7px; line-height: 1.35; }
+.kas-bri-status.ok { color: var(--ok); }
+.kas-bri-status.warn { color: var(--warn); }
+.kas-bri-status.info { color: var(--ink2); }
+/* sheet nominal dengan rincian lebih tinggi → tombol angka dipadatkan & sheet boleh scroll di layar pendek, supaya "Lanjut" tidak terpotong */
+.kas-sheet-nominal-full.ada-rincian { overflow-y: auto; }
+.kas-sheet-nominal-full.ada-rincian .kas-brimo-num,
+.kas-sheet-nominal-full.ada-rincian .kas-brimo-del { height: 46px; }
+#kas-edit-rincian .kas-bri-box { margin: 0 0 12px; }
+
 /* History chips */
 #kas-brimo-history {
   display: flex;

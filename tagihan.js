@@ -14,6 +14,7 @@ var _TG_PRIBADI = !!window.ZENOT_PRIBADI;
 var _TG_ENTITAS = _TG_PRIBADI ? 'pribadi' : 'usaha';
 var _TG_PAGE    = _TG_PRIBADI ? 'tagihan-pribadi' : 'tagihan';
 var _TG_ROOT    = 'page-' + _TG_PAGE;
+var _TG_LABEL   = _TG_PRIBADI ? 'Tagihan Pribadi' : 'Tagihan Usaha';
 
 (function() {
   var root = document.getElementById(_TG_ROOT);
@@ -30,12 +31,24 @@ var _TG_ROOT    = 'page-' + _TG_PAGE;
     #${_TG_ROOT} .tg-chip { font-size:11px; font-weight:700; margin-top:3px; }
     #${_TG_ROOT} .tg-side { flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:6px; text-align:right; }
     #${_TG_ROOT} .tg-nom { font-weight:800; font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    /* kanan tab bar: ikon Riwayat (kotak membulat, bukan tulisan) + Kembali, sejajar */
+    #${_TG_ROOT} .tg-kanan { display:flex; align-items:center; gap:6px; margin-left:auto; padding:4px 0 4px 8px; flex-shrink:0; }
+    #${_TG_ROOT} .tg-ikon { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:34px; min-width:36px; padding:0 9px; border:1px solid var(--ink4); border-radius:8px; background:var(--cream2); color:var(--ink); font:600 12px var(--f); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+    #${_TG_ROOT} .tg-ikon img { width:20px; height:20px; object-fit:contain; display:block; pointer-events:none; }
+    #${_TG_ROOT} .tg-ikon i { font-size:15px; }
+    #${_TG_ROOT} .tg-ikon:active { opacity:.6; }
+    #${_TG_ROOT} .tg-ikon.aktif { background:var(--ink); border-color:var(--ink); color:var(--cream); }
+    #${_TG_ROOT} .tg-ikon.aktif img { filter:invert(1); }
+    @media (max-width:380px) { #${_TG_ROOT} .tg-ikon span { display:none; } }
     #${_TG_ROOT} .tg-kosong { padding:14px 0; color:var(--ink3); font-style:italic; font-size:13px; line-height:1.4; }
   </style>
   <div class="zd-tabbar" role="tablist">
     <div class="zd-tabbar-left"><button class="btn btn-sm" onclick="tgLoad()" title="Refresh"><i class="ti ti-refresh"></i></button></div>
-    <button class="zd-tab active" data-tab="tagihan" onclick="tgTab('tagihan')"><i class="ti ti-calendar-due"></i> Tagihan</button>
-    <button class="zd-tab" data-tab="riwayat" onclick="tgTab('riwayat')"><i class="ti ti-history"></i> Riwayat Pembayaran</button>
+    <button class="zd-tab active" data-tab="tagihan" onclick="tgTab('tagihan')"><i class="ti ti-calendar-due"></i> ${_TG_LABEL}</button>
+    <div class="tg-kanan">
+      <button class="tg-ikon" id="tg-btn-riwayat" onclick="tgTab(this.classList.contains('aktif') ? 'tagihan' : 'riwayat')" title="Riwayat Pembayaran" aria-label="Riwayat Pembayaran"><img src="assets/img/riwayat-icon.png" alt=""></button>
+      <button class="tg-ikon" onclick="tgKembali()" title="Kembali" aria-label="Kembali"><i class="ti ti-arrow-left"></i><span>Kembali</span></button>
+    </div>
   </div>
   <div id="tg-pesan"></div>
   <div class="zd-tab-panel zd-tab-active" id="tg-tab-tagihan">
@@ -44,7 +57,7 @@ var _TG_ROOT    = 'page-' + _TG_PAGE;
     <div class="metric"><div class="m-label">Terdekat</div><div class="m-value" id="tg-dekat">—</div><div class="m-delta" id="tg-dekat-sub">&nbsp;</div></div>
   </div>
   <div class="card" style="margin-bottom:12px">
-    <div class="card-title"><i class="ti ti-calendar-due"></i> Tagihan</div>
+    <div class="card-title"><i class="ti ti-calendar-due"></i> ${_TG_LABEL}</div>
     <div id="tg-tbody"><div class="tg-kosong">Memuat...</div></div>
   </div>
   </div>
@@ -59,7 +72,9 @@ var _TG_ROOT    = 'page-' + _TG_PAGE;
 
 // Tab Tagihan | Riwayat Pembayaran (gaya sama dengan tab Dashboard: kelas zd-tabbar / zd-tab / zd-tab-panel di style.css)
 function tgTab(nama) {
-  document.querySelectorAll('#' + _TG_ROOT + ' .zd-tab').forEach(function(b) { b.classList.toggle('active', b.dataset.tab === nama); });
+  document.querySelectorAll('#' + _TG_ROOT + ' .zd-tab').forEach(function(b) { b.classList.toggle('active', nama === 'tagihan'); });
+  var ik = document.getElementById('tg-btn-riwayat');   // ikon Riwayat menyala saat panel Riwayat terbuka; ketuk lagi = kembali ke daftar Tagihan
+  if (ik) ik.classList.toggle('aktif', nama === 'riwayat');
   document.querySelectorAll('#' + _TG_ROOT + ' .zd-tab-panel').forEach(function(p) { p.classList.toggle('zd-tab-active', p.id === 'tg-tab-' + nama); });
 }
 
@@ -110,14 +125,17 @@ function tgSusun(data) {
       if (sudah[c.hid]) return;   // satu pinjaman = satu baris: cicilan paling awal yang belum dibayar (bulan depannya belum ditagih)
       sudah[c.hid] = true;
       var t = new Date(c.tgl + 'T00:00:00');
-      items.push({ jenis: 'cicilan', nama: c.sup, tanggal: t, sisaHari: Math.round((t - h0) / 86400000), tagihan: c.amt, ket: c.label });
+      var hr = data.hutang.find(function(h) { return h.id === c.hid; }) || {};
+      var kwA = kw.find(function(a) { return String(a.id) === String(hr.akun_kwj_id); });
+      items.push({ jenis: 'cicilan', nama: c.sup, tanggal: t, sisaHari: Math.round((t - h0) / 86400000), tagihan: c.amt, ket: c.label,
+        akunId: hr.akun_kwj_id != null ? hr.akun_kwj_id : null, saldo: kwA ? Math.max(0, kwA.saldo) : 0 });
     });
   }
 
   // Akun kewajiban berjatuh tempo (yang belum diwakili cicilan di atas)
   kw.filter(function(a) { return a.jt > 0 && !akunCicilan[String(a.id)]; }).forEach(function(a) {
     var j = tgJatuhTempoBerikut(a.jt, now);
-    items.push({ jenis: 'akun', nama: a.nama, tanggal: j.tanggal, sisaHari: j.sisaHari, tagihan: Math.max(0, a.saldo), ket: 'Jatuh tempo ' + _tgTgl(j.tanggal) + ' (tanggal ' + a.jt + ' tiap bulan)' });
+    items.push({ jenis: 'akun', nama: a.nama, akunId: a.id, saldo: Math.max(0, a.saldo), tanggal: j.tanggal, sisaHari: j.sisaHari, tagihan: Math.max(0, a.saldo), ket: 'Jatuh tempo ' + _tgTgl(j.tanggal) + ' (tanggal ' + a.jt + ' tiap bulan)' });
     akunRiwayat[String(a.id)] = a.nama;
   });
   items.sort(function(x, y) { return x.sisaHari - y.sisaHari; });
@@ -126,17 +144,20 @@ function tgSusun(data) {
   return { items: items, akunRiwayat: akunRiwayat, mendesak: mendesak, barang: data.barang };
 }
 
-function tgBarisHtml(x) {
-  var warna = x.tagihan <= 0 ? 'var(--ink3)' : x.sisaHari < 0 || x.sisaHari <= 3 ? 'var(--danger)' : x.sisaHari <= 7 ? 'var(--warn)' : 'var(--ink3)';
-  var status = x.tagihan <= 0 ? 'Tidak ada tagihan'
-    : x.sisaHari < 0 ? 'Lewat ' + (-x.sisaHari) + ' hari'
-    : x.sisaHari === 0 ? 'Jatuh tempo hari ini' : 'H-' + x.sisaHari;
-  var ket = x.jenis === 'cicilan' ? x.ket + ' · jatuh tempo ' + _tgTgl(x.tanggal) : x.ket;
+function tgStatus(x) {
+  return {
+    warna: x.tagihan <= 0 ? 'var(--ink3)' : x.sisaHari < 0 || x.sisaHari <= 3 ? 'var(--danger)' : x.sisaHari <= 7 ? 'var(--warn)' : 'var(--ink3)',
+    teks: x.tagihan <= 0 ? 'Tidak ada tagihan' : x.sisaHari < 0 ? 'Lewat ' + (-x.sisaHari) + ' hari' : x.sisaHari === 0 ? 'Jatuh tempo hari ini' : 'H-' + x.sisaHari,
+  };
+}
+function tgKet(x) { return x.jenis === 'cicilan' ? x.ket + ' · jatuh tempo ' + _tgTgl(x.tanggal) : x.ket; }
+function tgBarisHtml(x, i) {
+  var st = tgStatus(x), warna = st.warna, status = st.teks, ket = tgKet(x);
   return '<div class="tg-row"><div class="tg-main"><div class="tg-nama">' + _kpEsc(x.nama) + '</div>'
     + '<div class="tg-ket">' + _kpEsc(ket) + '</div>'
     + '<div class="tg-chip" style="color:' + warna + '">' + status + '</div></div>'
     + '<div class="tg-side"><div class="tg-nom">' + _kpRp(x.tagihan) + '</div>'
-    + (x.tagihan > 0 ? '<button class="btn btn-sm" onclick="tgBayar(\'' + x.jenis + '\')"><i class="ti ti-cash"></i> Bayar</button>' : '') + '</div></div>';
+    + (x.tagihan > 0 ? '<button class="btn btn-sm" onclick="tgBayar(' + i + ')"><i class="ti ti-cash"></i> Bayar</button>' : '') + '</div></div>';
 }
 
 function tgRender(h, jurnal, akunRows) {
@@ -148,6 +169,7 @@ function tgRender(h, jurnal, akunRows) {
   set('tg-dekat', dekat ? _tgTgl(dekat.tanggal) : '—');
   set('tg-dekat-sub', dekat ? dekat.nama + ' · ' + (dekat.sisaHari < 0 ? 'lewat ' + (-dekat.sisaHari) + ' hari' : dekat.sisaHari === 0 ? 'hari ini' : 'H-' + dekat.sisaHari) : 'tidak ada tagihan');
 
+  _tgItems = daftar;   // tgBayar(i) mengambil konteks dari sini
   var baris = daftar.map(tgBarisHtml);
   if (h.barang && h.barang.length) {   // ringkasan Hutang Barang (Usaha): tanpa tanggal, buka halaman Hutang Barang
     var sisa = h.barang.reduce(function(t, g) { return t + g.totalSisa; }, 0);
@@ -188,12 +210,31 @@ async function tgLoad() {
   }
 }
 
-// Bayar akun / cicilan = buka Kas & Jurnal langsung di form Bayar Pinjaman (nominal & akun diisi di sana); Hutang Barang = halaman Hutang Barang.
-function tgBayar(jenis) {
+// Bayar akun / cicilan = buka Kas & Jurnal di form Bayar Pinjaman DENGAN konteks (akun, tagihan, sisa utang) → layar nominal menampilkan
+// rincian + pilihan Bayar Penuh / Sebagian (kas.js: kasBayarTagihan). Hutang Barang = halaman Hutang Barang.
+var _tgItems = [];
+function tgBayar(arg) {
   if (typeof gotoPage !== 'function') return;
-  if (jenis === 'barang') { gotoPage('hutang-supplier'); return; }
+  if (arg === 'barang') { gotoPage('hutang-supplier'); return; }
+  var x = _tgItems[arg];
+  var st = x ? tgStatus(x) : null;
+  var konteks = x ? { akunId: x.akunId != null ? x.akunId : null, nama: x.nama, tagihan: x.tagihan, saldo: x.saldo || 0, ket: tgKet(x), status: st.teks, warna: st.warna } : null;
   gotoPage('kas');
-  setTimeout(function() { if (typeof kasShowForm === 'function') kasShowForm(); if (typeof kasBrimoSelectTipe === 'function') kasBrimoSelectTipe('bayar_pinjaman'); }, 250);
+  setTimeout(function() {
+    if (typeof kasBayarTagihan === 'function') kasBayarTagihan(konteks);
+    else if (typeof kasShowForm === 'function') kasShowForm();
+  }, 250);
+}
+
+// Tombol Kembali: dari panel Riwayat → balik ke daftar Tagihan; dari daftar → halaman yang membuka Tagihan tadi
+var _tgSekarang = document.body && document.body.dataset ? (document.body.dataset.page || null) : null;
+var _tgDari = null;
+function tgKembali() {
+  var rw = document.getElementById('tg-tab-riwayat');
+  if (rw && rw.classList.contains('zd-tab-active')) { tgTab('tagihan'); return; }
+  if (typeof gotoPage !== 'function') return;
+  var tujuan = _tgDari && _tgDari !== _TG_PAGE ? _tgDari : (_TG_PRIBADI ? 'kas' : 'dashboard');
+  gotoPage(tujuan, document.querySelector('.nav-item[onclick*="gotoPage(\'' + tujuan + '\'"]'));
 }
 
 // Tombol Tagihan di topbar HP (index.html & pribadi.html)
@@ -212,7 +253,8 @@ async function tgBadgeRefresh() {
 
 document.addEventListener('zenot:page', function(e) {
   var page = e && e.detail && e.detail.page;
-  if (page === _TG_PAGE) { tgTab('tagihan'); tgLoad(); }
+  if (page === _TG_PAGE) { if (_tgSekarang && _tgSekarang !== _TG_PAGE) _tgDari = _tgSekarang; tgTab('tagihan'); tgLoad(); }
   else if (Date.now() - _tgBadgeT > 60000) tgBadgeRefresh();   // badge ikut segar sesudah bayar di halaman lain
+  _tgSekarang = page || _tgSekarang;
 });
 setTimeout(function() { if (!_tgBadgeT) tgBadgeRefresh(); }, 2500);   // hitung sekali setelah app siap
