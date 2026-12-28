@@ -265,7 +265,7 @@ function gotoPage(page, btn) {
   var contentEl = document.querySelector('.content');
   var mainEl    = document.querySelector('.main');
   if (contentEl) {
-    var fullHeightPages = ['stok', 'jurnal-penjualan', 'clearance', 'clearance-induk', 'produk-terjual', 'restock', 'produk', 'kas', 'penutupan-periode', 'gadag', 'hutang-supplier', 'cost-produksi', 'anggaran', 'analisis'];
+    var fullHeightPages = ['stok', 'jurnal-penjualan', 'clearance', 'clearance-induk', 'produk-terjual', 'restock', 'produk', 'kas', 'penutupan-periode', 'gadag', 'hutang-supplier', 'cost-produksi', 'anggaran', 'analisis', 'tagihan', 'tagihan-pribadi'];
     if (fullHeightPages.indexOf(page) !== -1) {
       // Full-height pages: paksa height chain html→body→main→content eksplisit
       // iOS Safari tidak bisa resolve flex:1 jika ancestor tidak punya height eksplisit

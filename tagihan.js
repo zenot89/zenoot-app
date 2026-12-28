@@ -21,8 +21,29 @@ var _TG_LABEL   = _TG_PRIBADI ? 'Tagihan Pribadi' : 'Tagihan Usaha';
   if (!root) return;
   root.innerHTML = `
   <style>
-    #${_TG_ROOT} .tg-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
-    /* Daftar = baris fleksibel, BUKAN <table>: tabel melebar melewati layar HP (nominal & tombol Bayar terpotong). Kiri membungkus, kanan tetap utuh. */
+    /* Halaman FULL-HEIGHT (terdaftar di fullHeightPages app.js): bagian atas DIAM (kartu total + baris judul), HANYA daftar yang scroll.
+       Pola sama dengan #page-hutang-supplier: .active flex-column + flex:1 1 0 + min-height:0 supaya iOS Safari tidak collapse. */
+    #${_TG_ROOT}.active { display:flex !important; flex-direction:column !important; }
+    #${_TG_ROOT} { flex:1 1 0; min-height:0; height:100%; padding:10px; box-sizing:border-box; overflow:hidden; }
+    #${_TG_ROOT} #tg-pesan:empty { display:none; }
+    #${_TG_ROOT} .tg-grid { flex-shrink:0; display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:10px; }
+    #${_TG_ROOT} .tg-kartu { flex:1 1 0; min-height:0; display:flex; flex-direction:column; overflow:hidden; margin-bottom:0; }
+    /* Baris judul (diam): [1 refresh] [ikon + judul] ........ [2 ikon Riwayat] [3 BACK] — satu baris sejajar */
+    #${_TG_ROOT} .tg-judul { flex-shrink:0; display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--ink4); }
+    #${_TG_ROOT} .tg-judul .btn { height:34px; min-width:36px; padding:0 9px; flex-shrink:0; }
+    #${_TG_ROOT} .tg-judul-teks { flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:6px; font-weight:800; font-size:15px; white-space:nowrap; }
+    #${_TG_ROOT} .tg-judul-teks span { overflow:hidden; text-overflow:ellipsis; }
+    #${_TG_ROOT} .tg-judul-teks i { flex-shrink:0; color:var(--ink3); }
+    #${_TG_ROOT} .tg-kanan { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+    #${_TG_ROOT} .tg-ikon { display:inline-flex; align-items:center; justify-content:center; height:34px; min-width:36px; padding:0 9px; border:1px solid var(--ink4); border-radius:8px; background:var(--cream2); color:var(--ink); font:700 12px var(--f); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+    #${_TG_ROOT} .tg-ikon img { width:20px; height:20px; object-fit:contain; display:block; pointer-events:none; }
+    #${_TG_ROOT} .tg-ikon:active { opacity:.6; }
+    #${_TG_ROOT} .tg-ikon.aktif { background:var(--ink); border-color:var(--ink); color:var(--cream); }
+    #${_TG_ROOT} .tg-ikon.aktif img { filter:invert(1); }
+    #${_TG_ROOT} .tg-back { padding:0 12px; letter-spacing:.08em; }
+    /* Daftar = satu-satunya area scroll. Baris fleksibel, BUKAN <table>: tabel melebar melewati layar HP (nominal & tombol Bayar terpotong). */
+    #${_TG_ROOT} .tg-panel { display:none; }
+    #${_TG_ROOT} .tg-panel.tg-aktif { display:block; flex:1 1 0; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; }
     #${_TG_ROOT} .tg-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--ink4); }
     #${_TG_ROOT} .tg-row:last-child { border-bottom:none; }
     #${_TG_ROOT} .tg-main { flex:1 1 auto; min-width:0; }
@@ -31,51 +52,39 @@ var _TG_LABEL   = _TG_PRIBADI ? 'Tagihan Pribadi' : 'Tagihan Usaha';
     #${_TG_ROOT} .tg-chip { font-size:11px; font-weight:700; margin-top:3px; }
     #${_TG_ROOT} .tg-side { flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:6px; text-align:right; }
     #${_TG_ROOT} .tg-nom { font-weight:800; font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-    /* kanan tab bar: ikon Riwayat (kotak membulat, bukan tulisan) + Kembali, sejajar */
-    #${_TG_ROOT} .tg-kanan { display:flex; align-items:center; gap:6px; margin-left:auto; padding:4px 0 4px 8px; flex-shrink:0; }
-    #${_TG_ROOT} .tg-ikon { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:34px; min-width:36px; padding:0 9px; border:1px solid var(--ink4); border-radius:8px; background:var(--cream2); color:var(--ink); font:600 12px var(--f); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-    #${_TG_ROOT} .tg-ikon img { width:20px; height:20px; object-fit:contain; display:block; pointer-events:none; }
-    #${_TG_ROOT} .tg-ikon i { font-size:15px; }
-    #${_TG_ROOT} .tg-ikon:active { opacity:.6; }
-    #${_TG_ROOT} .tg-ikon.aktif { background:var(--ink); border-color:var(--ink); color:var(--cream); }
-    #${_TG_ROOT} .tg-ikon.aktif img { filter:invert(1); }
-    @media (max-width:380px) { #${_TG_ROOT} .tg-ikon span { display:none; } }
     #${_TG_ROOT} .tg-kosong { padding:14px 0; color:var(--ink3); font-style:italic; font-size:13px; line-height:1.4; }
   </style>
-  <div class="zd-tabbar" role="tablist">
-    <div class="zd-tabbar-left"><button class="btn btn-sm" onclick="tgLoad()" title="Refresh"><i class="ti ti-refresh"></i></button></div>
-    <button class="zd-tab active" data-tab="tagihan" onclick="tgTab('tagihan')"><i class="ti ti-calendar-due"></i> ${_TG_LABEL}</button>
-    <div class="tg-kanan">
-      <button class="tg-ikon" id="tg-btn-riwayat" onclick="tgTab(this.classList.contains('aktif') ? 'tagihan' : 'riwayat')" title="Riwayat Pembayaran" aria-label="Riwayat Pembayaran"><img src="assets/img/riwayat-icon.png" alt=""></button>
-      <button class="tg-ikon" onclick="tgKembali()" title="Kembali" aria-label="Kembali"><i class="ti ti-arrow-left"></i><span>Kembali</span></button>
-    </div>
-  </div>
   <div id="tg-pesan"></div>
-  <div class="zd-tab-panel zd-tab-active" id="tg-tab-tagihan">
   <div class="tg-grid">
     <div class="metric"><div class="m-label">Total Tagihan</div><div class="m-value" id="tg-total">—</div><div class="m-delta">tagihan berjatuh tempo</div></div>
     <div class="metric"><div class="m-label">Terdekat</div><div class="m-value" id="tg-dekat">—</div><div class="m-delta" id="tg-dekat-sub">&nbsp;</div></div>
   </div>
-  <div class="card" style="margin-bottom:12px">
-    <div class="card-title"><i class="ti ti-calendar-due"></i> ${_TG_LABEL}</div>
-    <div id="tg-tbody"><div class="tg-kosong">Memuat...</div></div>
-  </div>
-  </div>
-  <div class="zd-tab-panel" id="tg-tab-riwayat">
-  <div class="card">
-    <div class="card-title"><i class="ti ti-history"></i> Riwayat Pembayaran</div>
-    <div id="tg-riwayat"><div class="tg-kosong">Memuat...</div></div>
-  </div>
+  <div class="card tg-kartu">
+    <div class="tg-judul">
+      <button class="btn btn-sm" onclick="tgLoad()" title="Refresh" aria-label="Refresh"><i class="ti ti-refresh"></i></button>
+      <div class="tg-judul-teks"><i class="ti ti-calendar-due"></i><span id="tg-judul-teks">${_TG_LABEL}</span></div>
+      <div class="tg-kanan">
+        <button class="tg-ikon" id="tg-btn-riwayat" onclick="tgTab(this.classList.contains('aktif') ? 'tagihan' : 'riwayat')" title="Riwayat Pembayaran" aria-label="Riwayat Pembayaran"><img src="assets/img/riwayat-icon.png" alt=""></button>
+        <button class="tg-ikon tg-back" onclick="tgKembali()" title="Kembali" aria-label="Kembali">BACK</button>
+      </div>
+    </div>
+    <div class="tg-panel tg-aktif" id="tg-tab-tagihan"><div id="tg-tbody"><div class="tg-kosong">Memuat...</div></div></div>
+    <div class="tg-panel" id="tg-tab-riwayat"><div id="tg-riwayat"><div class="tg-kosong">Memuat...</div></div></div>
   </div>
 `;
 })();
 
-// Tab Tagihan | Riwayat Pembayaran (gaya sama dengan tab Dashboard: kelas zd-tabbar / zd-tab / zd-tab-panel di style.css)
+// Ganti panel: 'tagihan' (daftar) | 'riwayat'. Ikon Riwayat menyala saat Riwayat terbuka (ketuk lagi = balik); judul ikut berganti.
 function tgTab(nama) {
-  document.querySelectorAll('#' + _TG_ROOT + ' .zd-tab').forEach(function(b) { b.classList.toggle('active', nama === 'tagihan'); });
-  var ik = document.getElementById('tg-btn-riwayat');   // ikon Riwayat menyala saat panel Riwayat terbuka; ketuk lagi = kembali ke daftar Tagihan
+  var ik = document.getElementById('tg-btn-riwayat');
   if (ik) ik.classList.toggle('aktif', nama === 'riwayat');
-  document.querySelectorAll('#' + _TG_ROOT + ' .zd-tab-panel').forEach(function(p) { p.classList.toggle('zd-tab-active', p.id === 'tg-tab-' + nama); });
+  var jd = document.getElementById('tg-judul-teks');
+  if (jd) jd.textContent = nama === 'riwayat' ? 'Riwayat Bayar' : _TG_LABEL;
+  document.querySelectorAll('#' + _TG_ROOT + ' .tg-panel').forEach(function(p) {
+    var on = p.id === 'tg-tab-' + nama;
+    p.classList.toggle('tg-aktif', on);
+    if (on) p.scrollTop = 0;
+  });
 }
 
 // Jatuh tempo berikutnya (hari ini masih dihitung) untuk tanggal tiap bulan; bulan pendek (mis. Feb) dipakai tanggal terakhir bulannya
@@ -231,7 +240,7 @@ var _tgSekarang = document.body && document.body.dataset ? (document.body.datase
 var _tgDari = null;
 function tgKembali() {
   var rw = document.getElementById('tg-tab-riwayat');
-  if (rw && rw.classList.contains('zd-tab-active')) { tgTab('tagihan'); return; }
+  if (rw && rw.classList.contains('tg-aktif')) { tgTab('tagihan'); return; }
   if (typeof gotoPage !== 'function') return;
   var tujuan = _tgDari && _tgDari !== _TG_PAGE ? _tgDari : (_TG_PRIBADI ? 'kas' : 'dashboard');
   gotoPage(tujuan, document.querySelector('.nav-item[onclick*="gotoPage(\'' + tujuan + '\'"]'));
