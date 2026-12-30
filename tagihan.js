@@ -7,6 +7,7 @@
 //   • USAHA saja: cicilan pinjaman (tabel hutang → _zdKasCicilan di dashboard.js, aturan yang sama dengan Kecepatan Kas) dan satu baris
 //     ringkasan Hutang Barang (bon supplier tidak punya tanggal jatuh tempo → tanpa tanggal, tidak masuk badge).
 //   Akun kewajiban yang sudah punya jadwal cicilan di tabel hutang tampil SEKALI (lewat cicilannya).
+//   • TAGIHAN RUTIN (28 Des 2026, dua buku): akun BEBAN yang diberi tanggal tagihan (Wifi, Kontrakan, dst) — lihat tgRutinItems.
 // Riwayat pembayaran = baris jurnal yang men-DEBIT akun-akun itu. Halaman READ-ONLY; tombol Bayar membuka form yang sudah ada.
 // Badge angka di tombol Tagihan topbar HP (tagihan-btn): jumlah tagihan bertanggal yang jatuh tempo ≤ 7 hari atau sudah lewat.
 
@@ -109,10 +110,65 @@ async function tgAmbil(denganBarang) {
     hutang = (await dbGet('hutang', '').catch(function() { return []; })) || [];
     if (denganBarang && typeof hsMuatHutangAktif === 'function') barang = await hsMuatHutangAktif().catch(function() { return null; });
   }
-  return { akun: akun, jurnal: jurnal, hutang: hutang, barang: barang };
+  // Tagihan rutin: akun BEBAN yang diberi tanggal tagihan (Wifi, Kontrakan, dst). Nominal = Anggaran bulanan (kas_anggaran); sudah dibayar atau belum
+  // = jurnal yang men-DEBIT akun itu sejak awal bulan lalu.
+  var rutin = akun.filter(function(a) { return a.kelompok === 'beban' && a.entitas === _TG_ENTITAS && !a.peran && parseInt(a.jatuh_tempo_tgl, 10) > 0; });
+  var bayarRutin = [], anggaran = [];
+  if (rutin.length) {
+    var rid = rutin.map(function(a) { return a.id; }).join(',');
+    var n = new Date();
+    var mulai = tglLokal(new Date(n.getFullYear(), n.getMonth() - 1, 1));
+    bayarRutin = (await dbGet('jurnal', '&akun_debit_id=in.(' + rid + ')&tanggal=gte.' + mulai + '&order=tanggal.asc').catch(function() { return []; })) || [];
+    anggaran = (await dbGet('kas_anggaran', '&akun_id=in.(' + rid + ')&order=bulan.desc').catch(function() { return []; })) || [];
+  }
+  return { akun: akun, jurnal: jurnal, hutang: hutang, barang: barang, rutin: rutin, bayarRutin: bayarRutin, anggaran: anggaran };
 }
 
 // Susun daftar tagihan dari data mentah. items sudah urut jatuh tempo; mendesak = jumlah tagihan bertanggal ≤ 7 hari / lewat (untuk badge).
+function _tgYm(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function _tgJtBulan(y, m, jt) { return new Date(y, m, Math.min(jt, new Date(y, m + 1, 0).getDate())); }   // m boleh 12 (Date menormalkan); tgl 31 di bulan pendek → tanggal terakhir
+// Tagihan rutin (akun Beban dengan tanggal tagihan): satu item per akun.
+//  nominal bulan ini = Anggaran bulan itu (atau Anggaran terakhir sebelumnya) → kalau tidak ada, total yang dibayar bulan lalu;
+//  sudah dibayar = jumlah jurnal yang men-DEBIT akun itu di bulan yang sama (cara hitung sama dengan cicilan: per bulan kalender).
+//  Bulan ini belum lunas → tagih bulan ini (lewat tanggal = "Lewat N hari"); sudah lunas → tampil tagihan bulan depan.
+function tgRutinItems(data, now) {
+  var h0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var ym0 = _tgYm(h0), ym1 = _tgYm(new Date(h0.getFullYear(), h0.getMonth() + 1, 1)), ymLalu = _tgYm(new Date(h0.getFullYear(), h0.getMonth() - 1, 1));
+  var out = [];
+  (data.rutin || []).forEach(function(a) {
+    var jt = parseInt(a.jatuh_tempo_tgl, 10);
+    var bayar = {};
+    (data.bayarRutin || []).forEach(function(r) {
+      if (String(r.akun_debit_id) !== String(a.id)) return;
+      var ym = String(r.tanggal).slice(0, 7);
+      bayar[ym] = (bayar[ym] || 0) + (Number(r.nominal || r.debit) || 0);
+    });
+    var ang = (data.anggaran || []).filter(function(g) { return String(g.akun_id) === String(a.id); });   // urut bulan menurun
+    var g0 = ang.find(function(x) { return x.bulan === ym0; }) || ang.find(function(x) { return x.bulan < ym0; });
+    var angNom0 = g0 && Number(g0.nominal) > 0 ? Number(g0.nominal) : 0;
+    var nom0 = angNom0 || bayar[ymLalu] || 0;
+    var sumber = angNom0 ? 'anggaran bulanan' : (nom0 > 0 ? 'berdasar pembayaran bulan lalu' : '');
+    var paid0 = bayar[ym0] || 0;
+    var lunasBulanIni = nom0 > 0 && paid0 >= nom0;
+    var due, nominal, paid;
+    if (lunasBulanIni) {
+      var g1 = ang.find(function(x) { return x.bulan === ym1; });
+      nominal = g1 && Number(g1.nominal) > 0 ? Number(g1.nominal) : nom0;
+      paid = bayar[ym1] || 0;
+      due = _tgJtBulan(h0.getFullYear(), h0.getMonth() + 1, jt);
+    } else {
+      nominal = nom0; paid = paid0;
+      due = _tgJtBulan(h0.getFullYear(), h0.getMonth(), jt);
+    }
+    var sisa = Math.max(0, nominal - paid);
+    var ket = 'Tagihan rutin · tanggal ' + jt + ' tiap bulan';
+    if (nominal <= 0) ket += ' · nominal belum diatur (isi Anggaran bulan ini)';
+    else if (lunasBulanIni) ket += ' · bulan ini sudah dibayar ' + _kpRp(paid0);
+    else ket += ' · ' + sumber + (paid > 0 ? ' · sudah dibayar ' + _kpRp(paid) : '');
+    out.push({ jenis: 'rutin', tipe: 'keluar', akunId: a.id, nama: a.nama, tanggal: due, sisaHari: Math.round((due - h0) / 86400000), tagihan: sisa, saldo: 0, tanpaNominal: nominal <= 0, ket: ket });
+  });
+  return out;
+}
 function tgSusun(data) {
   var now = new Date();
   var kw = kpHitung(data.akun, data.jurnal, [], null, _TG_ENTITAS).kwj;
@@ -147,6 +203,7 @@ function tgSusun(data) {
     items.push({ jenis: 'akun', nama: a.nama, akunId: a.id, saldo: Math.max(0, a.saldo), tanggal: j.tanggal, sisaHari: j.sisaHari, tagihan: Math.max(0, a.saldo), ket: 'Jatuh tempo ' + _tgTgl(j.tanggal) + ' (tanggal ' + a.jt + ' tiap bulan)' });
     akunRiwayat[String(a.id)] = a.nama;
   });
+  tgRutinItems(data, now).forEach(function(x) { items.push(x); akunRiwayat[String(x.akunId)] = x.nama; });
   items.sort(function(x, y) { return x.sisaHari - y.sisaHari; });
 
   var mendesak = items.filter(function(x) { return x.tagihan > 0 && x.sisaHari <= 7; }).length;
@@ -156,10 +213,10 @@ function tgSusun(data) {
 function tgStatus(x) {
   return {
     warna: x.tagihan <= 0 ? 'var(--ink3)' : x.sisaHari < 0 || x.sisaHari <= 3 ? 'var(--danger)' : x.sisaHari <= 7 ? 'var(--warn)' : 'var(--ink3)',
-    teks: x.tagihan <= 0 ? 'Tidak ada tagihan' : x.sisaHari < 0 ? 'Lewat ' + (-x.sisaHari) + ' hari' : x.sisaHari === 0 ? 'Jatuh tempo hari ini' : 'H-' + x.sisaHari,
+    teks: x.tanpaNominal ? 'Nominal belum diatur' : x.tagihan <= 0 ? 'Tidak ada tagihan' : x.sisaHari < 0 ? 'Lewat ' + (-x.sisaHari) + ' hari' : x.sisaHari === 0 ? 'Jatuh tempo hari ini' : 'H-' + x.sisaHari,
   };
 }
-function tgKet(x) { return x.jenis === 'cicilan' ? x.ket + ' · jatuh tempo ' + _tgTgl(x.tanggal) : x.ket; }
+function tgKet(x) { return x.jenis === 'cicilan' || x.jenis === 'rutin' ? x.ket + ' · jatuh tempo ' + _tgTgl(x.tanggal) : x.ket; }
 function tgBarisHtml(x, i) {
   var st = tgStatus(x), warna = st.warna, status = st.teks, ket = tgKet(x);
   return '<div class="tg-row"><div class="tg-main"><div class="tg-nama">' + _kpEsc(x.nama) + '</div>'
@@ -189,7 +246,7 @@ function tgRender(h, jurnal, akunRows) {
   }
   var tb = document.getElementById('tg-tbody');
   if (tb) tb.innerHTML = baris.length ? baris.join('') :
-    '<div class="tg-kosong">Belum ada tagihan. Atur tanggal jatuh tempo di Kas & Jurnal › Kelola Akun › edit akun Kewajiban › Jatuh Tempo Tagihan' + (_TG_PRIBADI ? '' : ', atau isi jadwal cicilan di Hutang Aing') + '.</div>';
+    '<div class="tg-kosong">Belum ada tagihan. Atur tanggal di Kas & Jurnal › Kelola Akun › edit akun Kewajiban (jatuh tempo) atau akun Beban (tagihan rutin seperti Wifi, Kontrakan)' + (_TG_PRIBADI ? '' : ', atau isi jadwal cicilan di Hutang Aing') + '.</div>';
 
   var akunMap = {}; (akunRows || []).forEach(function(a) { akunMap[a.id] = a; });
   var bayar = (jurnal || []).filter(function(r) { return h.akunRiwayat[String(r.akun_debit_id)]; }).slice().reverse().slice(0, 15);
@@ -210,7 +267,8 @@ async function tgLoad() {
     if (pesan) pesan.innerHTML = (data.akun.length && data.akun[0].jatuh_tempo_tgl === undefined)
       ? '<div class="kp-note kp-warn">Kolom jatuh tempo belum ada di database — jalankan zenoot-jatuh-tempo.sql di Supabase dulu.</div>' : '';
     var h = tgSusun(data);
-    tgRender(h, data.jurnal, data.akun);
+    var semuaJurnal = data.jurnal.concat(data.bayarRutin).sort(function(x, y) { return String(x.tanggal).localeCompare(String(y.tanggal)); });
+    tgRender(h, semuaJurnal, data.akun);
     tgBadgeSet(h.mendesak);
     _tgBadgeT = Date.now();
   } catch (e) {
@@ -227,7 +285,7 @@ function tgBayar(arg) {
   if (arg === 'barang') { gotoPage('hutang-supplier'); return; }
   var x = _tgItems[arg];
   var st = x ? tgStatus(x) : null;
-  var konteks = x ? { akunId: x.akunId != null ? x.akunId : null, nama: x.nama, tagihan: x.tagihan, saldo: x.saldo || 0, ket: tgKet(x), status: st.teks, warna: st.warna } : null;
+  var konteks = x ? { tipe: x.tipe || null, akunId: x.akunId != null ? x.akunId : null, nama: x.nama, tagihan: x.tagihan, saldo: x.saldo || 0, ket: tgKet(x), status: st.teks, warna: st.warna } : null;
   gotoPage('kas');
   setTimeout(function() {
     if (typeof kasBayarTagihan === 'function') kasBayarTagihan(konteks);

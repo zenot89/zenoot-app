@@ -1864,7 +1864,11 @@ function _kasAkunTurunan(id) {   // id semua turunan akun (untuk mencegah induk 
 function kasAkunFormRefresh() {
   var siap = _kasAkunSiap, kel = _kasAkVal('akun-kelompok'), ent = _kasAkVal('akun-entitas'), editId = _kasAkVal('akun-edit-id');
   var wL = document.getElementById('akun-limit-wrap'); if (wL) wL.style.display = (_kasAkunSiap3 && kel === 'kewajiban') ? '' : 'none';
-  var wJT = document.getElementById('akun-jt-wrap'); if (wJT) wJT.style.display = (_kasAkunSiap4 && kel === 'kewajiban') ? '' : 'none';
+  var wJT = document.getElementById('akun-jt-wrap'); if (wJT) {
+    wJT.style.display = (_kasAkunSiap4 && (kel === 'kewajiban' || kel === 'beban')) ? '' : 'none';
+    var sJT = wJT.querySelector('label span');   // Kewajiban = jatuh tempo; Beban = tagihan rutin (Wifi, Kontrakan, dst) yang muncul di halaman Tagihan
+    if (sJT) sJT.textContent = kel === 'beban' ? '(opsional · tanggal tagihan rutin tiap bulan, 1-31 · nominal diambil dari Anggaran bulanan akun ini)' : '(opsional · tanggal tiap bulan, 1-31)';
+  }
   var wJ = document.getElementById('akun-jenis-wrap'), wS = document.getElementById('akun-sub-wrap'), wI = document.getElementById('akun-induk-wrap'), wT = document.getElementById('akun-tunai-wrap'), wB = document.getElementById('akun-jenis-baru-wrap');
   if (wJ) wJ.style.display = siap ? '' : 'none';
   if (wS) wS.style.display = siap ? 'none' : '';
@@ -1921,7 +1925,7 @@ async function kasSimpanAkun() {
       data.sub_kelompok = _kasAkVal('akun-sub').trim() || null;
     }
     if (_kasAkunSiap3) { var lm = idrVal('akun-limit'); data.limit_kredit = (kel === 'kewajiban' && lm > 0) ? lm : null; }
-    if (_kasAkunSiap4) { var jt = parseInt(_kasAkVal('akun-jt'), 10); data.jatuh_tempo_tgl = (kel === 'kewajiban' && jt >= 1 && jt <= 31) ? jt : null; }
+    if (_kasAkunSiap4) { var jt = parseInt(_kasAkVal('akun-jt'), 10); data.jatuh_tempo_tgl = ((kel === 'kewajiban' || kel === 'beban') && jt >= 1 && jt <= 31) ? jt : null; }
     if (_kasAkunSiap2) { data.ikon = _kasAkVal('akun-ikon').trim() || null; data.warna = _kasAkVal('akun-warna').trim() || null; }
     if (id && _kasAkunSiap) {   // akun yang punya sub akun tidak boleh pindah kelompok / buku (sub akun harus sekelompok & sebuku dengan induknya)
       var lama = _kasAkunMap[id];
@@ -2318,7 +2322,7 @@ function kasShowForm() {
     if (refEl) refEl.value = '';
     // Bayar Tagihan: akun pinjaman (debit) langsung terisi dari tagihan yang dipilih
     var kb = _kasBayarKonteks;
-    if (_brimoTipe === 'bayar_pinjaman' && kb && kb.akunId != null && selD) {
+    if (kb && _brimoTipe === (kb.tipe || 'bayar_pinjaman') && kb.akunId != null && selD) {
       selD.value = String(kb.akunId);
       if (selD.value === String(kb.akunId)) { selD.dispatchEvent(new Event('change')); kasSyncPickerLabel('picker-debit', 'kas-jrn-akun-debit'); }
     }
@@ -2445,7 +2449,7 @@ function kasShowForm() {
   // ── Bayar Tagihan: nominal awal = tagihan penuh (sekali saja, supaya pilihan user tidak ditimpa saat kembali dari langkah detail) ──
   function _brimoPrefillBayar() {
     var k = _kasBayarKonteks;
-    if (_brimoTipe === 'bayar_pinjaman' && k && !k._dipilih) {
+    if (k && _brimoTipe === (k.tipe || 'bayar_pinjaman') && !k._dipilih) {
       k._dipilih = true; k._mode = 'penuh';
       if (k.tagihan > 0) _brimoExpr = String(Math.round(k.tagihan));
     }
@@ -2455,7 +2459,7 @@ function kasShowForm() {
     var box = document.getElementById('kas-brimo-rincian');
     if (!box) return;
     var k = _kasBayarKonteks;
-    var tampil = _brimoTipe === 'bayar_pinjaman' && !!k;
+    var tampil = !!k && _brimoTipe === (k.tipe || 'bayar_pinjaman');
     box.innerHTML = tampil ? _kasBayarRincianHtml(k, _brimoEval(), 'kasBrimoRincian', true) : '';
     var sheet = document.getElementById('kas-sheet-nominal');
     if (sheet) sheet.classList.toggle('ada-rincian', tampil);
@@ -2520,7 +2524,7 @@ function kasShowForm() {
 
 // ── BAYAR TAGIHAN dari halaman Tagihan (24 Des 2026) ───────────
 // tagihan.js memanggil kasBayarTagihan(konteks) → form Bayar Pinjaman terbuka dengan RINCIAN yang dibayar (nama, tagihan, status, sisa utang) dan
-// pilihan Bayar Penuh / Bayar Sebagian / Lunasi Semua, akun pinjaman (debit) sudah terisi. Nominal awal = tagihan penuh. Jurnal yang tersimpan tetap
+// pilihan Bayar Penuh / Bayar Sebagian / Lunasi Semua, akun (debit) sudah terisi. konteks.tipe: 'bayar_pinjaman' (default, kewajiban) atau 'keluar' (tagihan rutin akun Beban: Wifi, Kontrakan). Nominal awal = tagihan penuh. Jurnal yang tersimpan tetap
 // jurnal Bayar Pinjaman biasa (tidak ada tabel baru). Konteks hidup selama satu transaksi: dibuang kasShowForm() & kasBrimoClose().
 // HP: layar Masukkan Nominal (#kas-brimo-rincian, aksi kasBrimoRincian di IIFE BRImo); laptop: modal (#kas-edit-rincian, aksi kasEditRincian).
 var _kasBayarKonteks = null;   // {akunId, nama, tagihan, saldo, ket, status, warna, _mode, _dipilih}
@@ -2535,7 +2539,7 @@ function _kasBayarRincianHtml(k, nominal, fn, pakaiTouch) {
   else if (lunas)                                 { teks = 'Melunasi SELURUH utang ' + fmtRpFull(saldo); kelas = 'ok'; }
   else if (nom < tagihan)                         { teks = 'Bayar SEBAGIAN · sisa tagihan ' + fmtRpFull(tagihan - nom); kelas = 'warn'; }
   else if (saldo > 0 && nom > saldo)              { teks = 'Melebihi sisa utang ' + fmtRpFull(saldo) + ' (lebih ' + fmtRpFull(nom - saldo) + ')'; kelas = 'warn'; }
-  else                                            { teks = 'Lebih ' + fmtRpFull(nom - tagihan) + ' dari tagihan · mengurangi pokok utang'; kelas = 'info'; }
+  else                                            { teks = 'Lebih ' + fmtRpFull(nom - tagihan) + ' dari tagihan' + (saldo > 0 ? ' · mengurangi pokok utang' : ''); kelas = 'info'; }
   function tombol(aksi, label, aktif, cls) {   // pola yang sama dengan tombol numpad: ontouchend + onclick (iOS menembak dua kali kalau hanya salah satu)
     return '<button class="' + cls + (aktif ? ' aktif' : '') + '"' + (pakaiTouch ? ' ontouchend="event.preventDefault();' + fn + '(\'' + aksi + '\')"' : '') + ' onclick="' + fn + '(\'' + aksi + '\')">' + label + '</button>';
   }
@@ -2550,8 +2554,9 @@ function kasBayarTagihan(k) {
   kasShowForm();                       // HP: sheet pilih tipe · laptop: modal klasik. (kasShowForm membuang konteks lama, jadi konteks baru di-set SESUDAHNYA)
   _kasBayarKonteks = k || null;
   if (window.innerWidth >= 768) {
-    document.getElementById('kas-edit-tipe').value = 'bayar_pinjaman';
-    kasSyncTipePicker('bayar_pinjaman');
+    var tp = (k && k.tipe) || 'bayar_pinjaman';
+    document.getElementById('kas-edit-tipe').value = tp;
+    kasSyncTipePicker(tp);
     kasOnEditTipeChange();
     if (k) {
       k._dipilih = true; k._mode = 'penuh';
@@ -2564,7 +2569,7 @@ function kasBayarTagihan(k) {
     }
     kasHitungEditJurnal();
   } else {
-    setTimeout(function() { kasBrimoSelectTipe('bayar_pinjaman'); }, 120);
+    setTimeout(function() { kasBrimoSelectTipe((k && k.tipe) || 'bayar_pinjaman'); }, 120);
   }
 }
 function _kasEditRincianRender() {
@@ -2572,7 +2577,7 @@ function _kasEditRincianRender() {
   if (!box) return;
   var k = _kasBayarKonteks;
   var tipe = document.getElementById('kas-edit-tipe').value;
-  if (!k || tipe !== 'bayar_pinjaman' || document.getElementById('kas-edit-id').value) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  if (!k || tipe !== (k.tipe || 'bayar_pinjaman') || document.getElementById('kas-edit-id').value) { box.style.display = 'none'; box.innerHTML = ''; return; }
   box.style.display = '';
   box.innerHTML = _kasBayarRincianHtml(k, idrVal('kas-edit-nominal') || 0, 'kasEditRincian', false);
 }
