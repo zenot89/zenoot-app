@@ -297,11 +297,13 @@ async function loadRestock() {
         }
       }
 
-      // ── Velocity check: Dead=warning, Zombie=block ──
+      // ── Velocity check: hanya SKU FAST yang disarankan restock (Slow/Dead/Zombie tidak masuk daftar belanja & budget) ──
       const vel = _velocity(qty7AkhirMap[sku], sales30Map[sku], sales90Map[sku]);
-      if (vel === 'zombie') {
-        // Kumpulkan untuk ditampilkan di Summary sebagai "SKU Diabaikan"
-        zombieList.push({ sku, katalog: p.katalog || '—', boss: (p.boss || '—').trim().toUpperCase() });
+      if (vel !== 'fast') {
+        if (vel === 'zombie') {
+          // Kumpulkan untuk ditampilkan di Summary sebagai "SKU Diabaikan"
+          zombieList.push({ sku, katalog: p.katalog || '—', boss: (p.boss || '—').trim().toUpperCase() });
+        }
         return; // skip dari bossList
       }
 
@@ -1315,7 +1317,34 @@ function rsSheetGo(boss) {
 }
 
 // ── Tampilan full 1 supplier (tab individual) ──
+// ── Kelompokkan item per SKU INDUK (katalog). Prioritas grup = prioritas paling mendesak di dalamnya.
+//    Urutan: WAJIB RESTOCK (SEGERA) dulu → PERLU → TUNDA; lalu DoS terkecil.
+function _rsGroupByKatalog(items) {
+  const rank = { SEGERA: 0, PERLU: 1, TUNDA: 2 };
+  const map = {};
+  items.forEach(r => {
+    const k = r.katalog || '—';
+    if (!map[k]) map[k] = { katalog: k, vars: [], qty_order: 0, nilai: 0, sisa: 0, hasSisa: false, qty14: 0, avg: 0, minDos: null, prioritas: 'TUNDA', tren: 'flat' };
+    const g = map[k];
+    g.vars.push(r);
+    g.qty_order += r.qty_order || 0;
+    g.nilai     += r.nilai || 0;
+    g.qty14     += r.qty14 || 0;
+    g.avg       += r.avg_harian || 0;
+    if (r.sisa_stok !== null && r.sisa_stok !== undefined) { g.sisa += r.sisa_stok; g.hasSisa = true; }
+    if (r.dos !== null && (g.minDos === null || r.dos < g.minDos)) g.minDos = r.dos;
+    if ((rank[r.prioritas] ?? 1) < (rank[g.prioritas] ?? 1)) g.prioritas = r.prioritas;
+    if (r.tren === 'naik' || (r.tren === 'baru' && g.tren !== 'naik') || (r.tren === 'turun' && g.tren === 'flat')) g.tren = r.tren;
+  });
+  return Object.values(map).sort((a, z) => {
+    const pd = (rank[a.prioritas] ?? 1) - (rank[z.prioritas] ?? 1);
+    if (pd !== 0) return pd;
+    return (a.minDos ?? 9999) - (z.minDos ?? 9999);
+  });
+}
+
 function renderSupplierFull(boss, { items, sup }, fmtRp) {
+  const groups = _rsGroupByKatalog(items);
   const totalQty   = items.reduce((s,r) => s + r.qty_order, 0);
   const totalNilai = items.reduce((s,r) => s + r.nilai, 0);
   const budgetSisa = sup.budget ? sup.budget - totalNilai : null;
@@ -1372,8 +1401,8 @@ function renderSupplierFull(boss, { items, sup }, fmtRp) {
           <tr>
             <!-- Desktop: semua kolom -->
             <th class="col-desktop">#</th>
-            <th class="col-desktop">Katalog</th>
-            <th>Variant (SKU)</th>
+            <th>Katalog (SKU Induk)</th>
+            <th>Varian · Order</th>
             <th style="text-align:center">Prioritas</th>
             <th class="col-desktop" style="text-align:center">DoS</th>
             <th style="text-align:center">Tren</th>
@@ -1385,27 +1414,34 @@ function renderSupplierFull(boss, { items, sup }, fmtRp) {
           </tr>
         </thead>
         <tbody>
-          ${items.map((r, i) => `
-            <tr style="${r.isDead ? 'background:rgba(224,92,0,0.07);opacity:0.8' : r.prioritas === 'SEGERA' ? 'background:rgba(224,82,82,0.05)' : r.prioritas === 'TUNDA' ? 'opacity:0.6' : ''}">
+          ${groups.map((g, i) => {
+            const pr = g.prioritas;
+            const badge = pr === 'SEGERA'
+              ? '<span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:3px;background:rgba(224,82,82,0.14);color:var(--danger);border:1px solid var(--danger);white-space:nowrap">🔥 WAJIB RESTOCK</span>'
+              : pr === 'PERLU'
+                ? '<span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;color:var(--warn);border:1px solid var(--warn);white-space:nowrap">PERLU</span>'
+                : '<span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;color:var(--ink3);border:1px solid var(--ink3);white-space:nowrap">TUNDA</span>';
+            const bg = pr === 'SEGERA' ? 'background:rgba(224,82,82,0.05)' : pr === 'TUNDA' ? 'opacity:0.6' : '';
+            const chips = g.vars.map(v => `<span style="display:inline-block;font-size:11px;padding:1px 6px;margin:2px 4px 2px 0;border:1px solid var(--ovl-0_15);border-radius:3px;white-space:nowrap">${v.sku} <b style="color:var(--warn)">${v.qty_order}</b></span>`).join('');
+            const trenCell = trenIcon(g.tren);
+            return `
+            <tr style="${bg}">
               <td class="col-desktop" style="color:var(--ink3);font-size:11px">${i + 1}</td>
-              <td class="col-desktop" style="color:var(--ink3)">${r.katalog}</td>
               <td>
-                <b style="color:var(--ink)">${r.sku}</b>
-                <!-- Sub-text portrait: dos + katalog -->
-                <div class="col-portrait-sub" style="font-size:10px;color:var(--ink3);margin-top:2px">${r.katalog} · <span style="color:${r.dos !== null && r.dos <= sup.lead_time ? 'var(--danger)' : r.dos !== null && r.dos <= 14 ? 'var(--warn)' : 'var(--ink3)'}">${r.dos !== null ? r.dos+'hr' : '—'}</span></div>
+                <b style="color:var(--ink)">${g.katalog}</b>
+                <div class="col-portrait-sub" style="font-size:10px;color:var(--ink3);margin-top:2px">${g.vars.length} varian</div>
               </td>
-              <td style="text-align:center">${r.isDead ? '<span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;background:rgba(224,92,0,0.12);color:#e05c00;border:1px solid #e05c00">⚠️ Dead</span>' : prioritasBadge(r.prioritas)}</td>
-              <td class="col-desktop" style="text-align:center">${dosBadge(r.dos, sup.lead_time)}</td>
-              <td style="text-align:center">${trenIcon(r.tren)}</td>
-              <td style="text-align:center">${sisaBadge(r.sisa_stok)}</td>
-              <td class="col-desktop" style="text-align:center">${r.qty14}</td>
-              <td class="col-desktop" style="text-align:center;color:var(--ink3)">${r.avg_harian}</td>
-              <td style="text-align:center;font-weight:700;font-size:16px;color:var(--warn)">${r.qty_order}</td>
-              <td class="col-desktop" style="text-align:right;font-weight:600;color:${r.nilai ? 'var(--ok)' : 'var(--ink3)'}">
-                ${fmtRp(r.nilai)}
-              </td>
-            </tr>
-          `).join('')}
+              <td style="line-height:1.2">${chips}</td>
+              <td style="text-align:center">${badge}</td>
+              <td class="col-desktop" style="text-align:center">${dosBadge(g.minDos, sup.lead_time)}</td>
+              <td style="text-align:center">${trenCell}</td>
+              <td style="text-align:center">${sisaBadge(g.hasSisa ? g.sisa : null)}</td>
+              <td class="col-desktop" style="text-align:center">${g.qty14}</td>
+              <td class="col-desktop" style="text-align:center;color:var(--ink3)">${Math.round(g.avg * 10) / 10}</td>
+              <td style="text-align:center;font-weight:700;font-size:16px;color:var(--warn)">${g.qty_order}</td>
+              <td class="col-desktop" style="text-align:right;font-weight:600;color:${g.nilai ? 'var(--ok)' : 'var(--ink3)'}">${fmtRp(g.nilai)}</td>
+            </tr>`;
+          }).join('')}
           <tr style="font-weight:700;border-top:2px solid var(--ink3)">
             <td class="col-desktop"></td>
             <td class="col-desktop" style="color:var(--ink2)">Total</td>
