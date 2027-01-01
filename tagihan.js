@@ -169,6 +169,34 @@ function tgRutinItems(data, now) {
   });
   return out;
 }
+// ── Skema siklus tagihan (buku Pribadi) ──────────────────────────────────────────
+//   Transaksi tgl 1–24  → tagihan tgl 5 bulan berikutnya.
+//   Transaksi tgl 25–31 → tagihan tgl 5 dua bulan berikutnya.
+//   Contoh: 23 Des → 5 Jan · 26 Des → 5 Feb · 2 Jan → 5 Feb · 3 Feb → 5 Mar · 25 Jan → 5 Mar.
+function tgTagihanDariTransaksi(tanggalStr) {
+  var p = String(tanggalStr).split('-');
+  var y = +p[0], m = +p[1] - 1, d = +p[2];
+  return new Date(y, m + (d >= 25 ? 2 : 1), 5);
+}
+// Tagihan per akun kewajiban = transaksi (kredit) per siklus − pembayaran (debit). Pembayaran dialokasikan ke tagihan TERTUA dulu.
+// Hasil: daftar { tgl, total, sisa } untuk tiap tagihan yang punya transaksi.
+function tgSiklusAkun(akunId, jurnal) {
+  var owed = {}, bayar = 0;
+  (jurnal || []).forEach(function(r) {
+    var n = Number(r.nominal || r.debit) || 0;
+    if (String(r.akun_kredit_id) === String(akunId)) {
+      var b = tgTagihanDariTransaksi(r.tanggal), k = _tgYm(b);
+      if (!owed[k]) owed[k] = { tgl: b, total: 0 };
+      owed[k].total += n;
+    } else if (String(r.akun_debit_id) === String(akunId)) bayar += n;
+  });
+  return Object.keys(owed).sort().map(function(k) {
+    var use = Math.min(owed[k].total, bayar);
+    bayar -= use;
+    return { tgl: owed[k].tgl, total: owed[k].total, sisa: owed[k].total - use };
+  });
+}
+
 function tgSusun(data) {
   var now = new Date();
   var kw = kpHitung(data.akun, data.jurnal, [], null, _TG_ENTITAS).kwj;
@@ -197,8 +225,23 @@ function tgSusun(data) {
     });
   }
 
-  // Akun kewajiban berjatuh tempo (yang belum diwakili cicilan di atas)
-  kw.filter(function(a) { return a.jt > 0 && !akunCicilan[String(a.id)]; }).forEach(function(a) {
+  // Pribadi: akun kewajiban berjatuh tempo dihitung per SIKLUS transaksi (tgSiklusAkun), bukan total saldo
+  if (_TG_PRIBADI) {
+    var hari0P = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    kw.filter(function(a) { return a.jt > 0; }).forEach(function(a) {
+      akunRiwayat[String(a.id)] = a.nama;
+      var tagihan = tgSiklusAkun(a.id, data.jurnal).filter(function(x) { return x.sisa > 0; });
+      if (!tagihan.length) tagihan = [{ tgl: tgJatuhTempoBerikut(a.jt, now).tanggal, sisa: 0 }];
+      tagihan.forEach(function(t) {
+        items.push({ jenis: 'akun', nama: a.nama, akunId: a.id, saldo: t.sisa, tanggal: t.tgl,
+          sisaHari: Math.round((t.tgl - hari0P) / 86400000), tagihan: t.sisa,
+          ket: 'Tagihan tanggal ' + _tgTgl(t.tgl) + ' · dari transaksi siklusnya' });
+      });
+    });
+  }
+
+  // Akun kewajiban berjatuh tempo (yang belum diwakili cicilan di atas; Pribadi sudah di atas)
+  kw.filter(function(a) { return a.jt > 0 && !akunCicilan[String(a.id)] && !_TG_PRIBADI; }).forEach(function(a) {
     var j = tgJatuhTempoBerikut(a.jt, now);
     items.push({ jenis: 'akun', nama: a.nama, akunId: a.id, saldo: Math.max(0, a.saldo), tanggal: j.tanggal, sisaHari: j.sisaHari, tagihan: Math.max(0, a.saldo), ket: 'Jatuh tempo ' + _tgTgl(j.tanggal) + ' (tanggal ' + a.jt + ' tiap bulan)' });
     akunRiwayat[String(a.id)] = a.nama;
