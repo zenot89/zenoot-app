@@ -6,12 +6,7 @@
 // Dead   : sales 30hr = 0, sales 90hr > 0              → BLOCK restock, clearance
 // Zombie : sales 90hr = 0                              → discontinue, jual rugi
 // Habis  : sisa <= 0                                   → urgent jika Fast, ignore jika Dead/Zombie
-// SUMBER TUNGGAL aturan Fast. Dipakai juga di restock.js, dashboard.js (SKU Kritis).
-var ZV_FAST_7HR  = 7;    // pcs per 7 hari terakhir (per minggu)
-var ZV_FAST_30HR = 30;   // pcs per 30 hari terakhir (per bulan)
-function zIsFast(sales7, sales30) {
-  return (sales7 || 0) >= ZV_FAST_7HR && (sales30 || 0) >= ZV_FAST_30HR;
-}
+// Aturan Fast (zIsFast) didefinisikan di app.js — dimuat paling awal agar dashboard.js juga bisa memakainya.
 function _stokVelocity(sales7, sales30, sales90) {
   if (zIsFast(sales7, sales30)) return 'fast';
   if ((sales30 || 0) > 0) return 'slow';

@@ -1,3 +1,12 @@
+// ── Aturan Fast (SUMBER TUNGGAL): dipakai stok.js, restock.js, dashboard.js (SKU Kritis).
+//    Fast = penjualan 7 hari >= 7 pcs DAN penjualan 30 hari >= 30 pcs.
+//    Didefinisikan di app.js karena file ini dimuat paling awal (sebelum dashboard.js & stok.js).
+var ZV_FAST_7HR  = 7;    // pcs per 7 hari terakhir (per minggu)
+var ZV_FAST_30HR = 30;   // pcs per 30 hari terakhir (per bulan)
+function zIsFast(sales7, sales30) {
+  return (sales7 || 0) >= ZV_FAST_7HR && (sales30 || 0) >= ZV_FAST_30HR;
+}
+
 // ─── APP.JS v4 — Safari & Samsung Browser compatible ──────────
 
 // ─── SAFE QUERY HELPER ───────────────────────────────────────
