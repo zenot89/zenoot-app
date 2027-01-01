@@ -1,24 +1,51 @@
-// ── Animasi tombol Refresh (GLOBAL): setiap tombol yang ikonnya ti-refresh berputar saat diklik.
-//    Tidak perlu ditambahkan per halaman. Tombol nav (Re-Stock di sidebar) dikecualikan.
+// ── Animasi tombol Refresh (GLOBAL): ikon ti-refresh berputar saat diklik, dan tetap berputar selama ada request jaringan yang belum selesai.
+//    Tidak perlu ditambahkan per halaman. Tombol nav (Re-Stock di sidebar) dan ikon networth (punya animasinya sendiri) dikecualikan.
 (function () {
   if (window._znRfInit) return;
   window._znRfInit = true;
+  var MIN_MS = 800, NOFETCH_MS = 1500, MAX_MS = 20000;
+  var aktif = null, mulai = 0, adaFetch = false, pending = 0, timer = null;
+
   var st = document.createElement('style');
   st.textContent = '@keyframes zn-rf-spin{to{transform:rotate(360deg)}}' +
-    '.zn-rf-spin{display:inline-block;transform-origin:50% 50%;animation:zn-rf-spin .8s cubic-bezier(.4,.1,.3,1) 1}';
+    '.zn-rf-spin{display:inline-block;transform-origin:50% 50%;animation:zn-rf-spin .8s linear infinite}';
   document.head.appendChild(st);
+
+  function berhenti() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (aktif) aktif.classList.remove('zn-rf-spin');
+    aktif = null;
+  }
+  function cek() {
+    if (!aktif) return;
+    var t = Date.now() - mulai;
+    if (t >= MAX_MS) return berhenti();                     // pengaman: jangan berputar selamanya
+    if (t < MIN_MS) return;                                 // minimal 0,8 dtk supaya klik terasa
+    if (!adaFetch) { if (t >= NOFETCH_MS) berhenti(); return; }   // tidak ada request sama sekali
+    if (pending > 0) return;                                // masih memuat data
+    berhenti();                                             // semua request selesai
+  }
+
+  // Hitung request jaringan yang sedang berjalan (dipakai untuk menahan putaran sampai data datang)
+  var _fetch = window.fetch;
+  if (typeof _fetch === 'function') {
+    window.fetch = function () {
+      if (aktif) adaFetch = true;
+      pending++;
+      return _fetch.apply(this, arguments).then(function (r) { pending--; cek(); return r; },
+        function (err) { pending--; cek(); throw err; });
+    };
+  }
+
   document.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('button, .btn') : null;
     if (!btn || btn.disabled || btn.classList.contains('nav-item')) return;
     var ic = btn.querySelector('i.ti-refresh');
-    if (!ic || ic.classList.contains('zn-rf-spin') || ic.classList.contains('nw-refresh-spin')) return;   // nw-refresh sudah punya animasi sendiri
-    ic.classList.remove('zn-rf-spin');
-    void ic.offsetWidth;                      // restart animasi walau diklik berulang
+    if (!ic || ic.classList.contains('nw-refresh-spin')) return;
+    berhenti();
+    aktif = ic; mulai = Date.now(); adaFetch = false;
     ic.classList.add('zn-rf-spin');
-    ic.addEventListener('animationend', function done() {
-      ic.classList.remove('zn-rf-spin');
-      ic.removeEventListener('animationend', done);
-    });
+    timer = setInterval(cek, 100);
   }, true);
 })();
 
