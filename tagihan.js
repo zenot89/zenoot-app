@@ -58,7 +58,7 @@ var _TG_LABEL   = _TG_PRIBADI ? 'Tagihan Pribadi' : 'Tagihan Usaha';
   <div id="tg-pesan"></div>
   <div class="tg-grid">
     <div class="metric"><div class="m-label">Total Tagihan</div><div class="m-value" id="tg-total">—</div><div class="m-delta">tagihan berjatuh tempo</div></div>
-    <div class="metric"><div class="m-label">Terdekat</div><div class="m-value" id="tg-dekat">—</div><div class="m-delta" id="tg-dekat-sub">&nbsp;</div></div>
+    <div class="metric"><div class="m-label" id="tg-dekat-label">Minggu Ini</div><div class="m-value" id="tg-dekat">—</div><div class="m-delta" id="tg-dekat-sub">&nbsp;</div></div>
   </div>
   <div class="card tg-kartu">
     <div class="tg-judul">
@@ -226,14 +226,42 @@ function tgBarisHtml(x, i) {
     + (x.tagihan > 0 ? '<button class="btn btn-sm" onclick="tgBayar(' + i + ')"><i class="ti ti-cash"></i> Bayar</button>' : '') + '</div></div>';
 }
 
+// ── Minicard kanan: total tagihan MINGGU INI (Minggu–Sabtu). Tagihan yang sudah lewat tetap masuk minggu ini.
+//    Kalau minggu ini tidak ada tagihan → minggu terdekat yang punya tagihan (label "Minggu Depan" bila persis minggu depan).
+function _tgRentang(s, e) {
+  var bS = s.toLocaleDateString('id-ID', { month: 'short' }), bE = e.toLocaleDateString('id-ID', { month: 'short' });
+  return bS === bE ? s.getDate() + '–' + e.getDate() + ' ' + bE : s.getDate() + ' ' + bS + ' – ' + e.getDate() + ' ' + bE;
+}
+function tgMingguSusun(daftar, now) {
+  var h0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var mingguIni = new Date(h0.getFullYear(), h0.getMonth(), h0.getDate() - h0.getDay());          // Minggu
+  var sabtuIni  = new Date(mingguIni.getFullYear(), mingguIni.getMonth(), mingguIni.getDate() + 6); // Sabtu
+  var aktif = daftar.filter(function(x) { return x.tagihan > 0 && x.tanggal; });   // daftar sudah urut jatuh tempo
+  var grup, start, label;
+  var ini = aktif.filter(function(x) { return x.tanggal <= sabtuIni; });
+  if (ini.length) { grup = ini; start = mingguIni; label = 'Minggu Ini'; }
+  else if (aktif.length) {
+    var t0 = aktif[0].tanggal;
+    start = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - t0.getDay());
+    var end0 = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    grup = aktif.filter(function(x) { return x.tanggal >= start && x.tanggal <= end0; });
+    var depan = new Date(mingguIni.getFullYear(), mingguIni.getMonth(), mingguIni.getDate() + 7);
+    label = start.getTime() === depan.getTime() ? 'Minggu Depan' : 'Tagihan Terdekat';
+  } else return null;
+  var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  var total = grup.reduce(function(t, x) { return t + x.tagihan; }, 0);
+  return { label: label, start: start, end: end, grup: grup, total: total };
+}
+
 function tgRender(h, jurnal, akunRows) {
   var daftar = h.items;
   var total = daftar.reduce(function(s, x) { return s + x.tagihan; }, 0);
   var set = function(id, t) { var el = document.getElementById(id); if (el) el.textContent = t; };
   set('tg-total', _kpRp(total));
-  var dekat = daftar.filter(function(x) { return x.tagihan > 0; })[0];
-  set('tg-dekat', dekat ? _tgTgl(dekat.tanggal) : '—');
-  set('tg-dekat-sub', dekat ? dekat.nama + ' · ' + (dekat.sisaHari < 0 ? 'lewat ' + (-dekat.sisaHari) + ' hari' : dekat.sisaHari === 0 ? 'hari ini' : 'H-' + dekat.sisaHari) : 'tidak ada tagihan');
+  var mg = tgMingguSusun(daftar, new Date());
+  set('tg-dekat-label', mg ? mg.label : 'Minggu Ini');
+  set('tg-dekat', mg ? _kpRp(mg.total) : '—');
+  set('tg-dekat-sub', mg ? _tgRentang(mg.start, mg.end) + ' · ' + mg.grup.length + ' tagihan' : 'tidak ada tagihan');
 
   _tgItems = daftar;   // tgBayar(i) mengambil konteks dari sini
   var baris = daftar.map(tgBarisHtml);
