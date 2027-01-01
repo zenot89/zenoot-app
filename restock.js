@@ -252,7 +252,7 @@ async function loadRestock() {
 
     // ── Velocity helper (identik stok.js) ──
     const _velocity = (s7, s30, s90) => {
-      if ((s7  || 0) > 0) return 'fast';
+      if (zIsFast(s7, s30)) return 'fast';   // aturan Fast dari stok.js (zIsFast)
       if ((s30 || 0) > 0) return 'slow';
       if ((s90 || 0) > 0) return 'dead';
       return 'zombie';
@@ -286,7 +286,7 @@ async function loadRestock() {
       if (isKritisMode) {
         const bossK2   = (p.boss || '').trim().toUpperCase();
         const sup2     = supplierMap[bossK2] || DEFAULT_SUPPLIER;
-        const isFast2  = (sales30Map[sku] || 0) > 0;
+        const isFast2  = zIsFast(qty7AkhirMap[sku], sales30Map[sku]);
         if (!isFast2) return; // Slow/Dead/Zombie tidak masuk kritis
         const sisa2    = sisaMap[sku] !== undefined ? sisaMap[sku] : 0;
         if (sisa2 <= 0) { /* habis = selalu kritis, lolos */ }
@@ -298,7 +298,7 @@ async function loadRestock() {
       }
 
       // ── Velocity check: Dead=warning, Zombie=block ──
-      const vel = _velocity(qty14, sales30Map[sku], sales90Map[sku]);
+      const vel = _velocity(qty7AkhirMap[sku], sales30Map[sku], sales90Map[sku]);
       if (vel === 'zombie') {
         // Kumpulkan untuk ditampilkan di Summary sebagai "SKU Diabaikan"
         zombieList.push({ sku, katalog: p.katalog || '—', boss: (p.boss || '—').trim().toUpperCase() });
@@ -431,7 +431,7 @@ async function loadRestock() {
       if (!sisa || sisa <= 0) return;
       const bossKey = (p.boss || '—').trim().toUpperCase();
       const nilaiSku = sisa * (p.hpp || 0);
-      const velSku   = _velocity(qtyMap[skuKey], sales30Map[skuKey], sales90Map[skuKey]);
+      const velSku   = _velocity(qty7AkhirMap[skuKey], sales30Map[skuKey], sales90Map[skuKey]);
       const isMandeg = (velSku === 'dead' || velSku === 'zombie');
       if (!modalPerSupplierMap[bossKey]) {
         modalPerSupplierMap[bossKey] = { boss: bossKey, nilai: 0, nilaiMandeg: 0, sku: 0, pcs: 0 };

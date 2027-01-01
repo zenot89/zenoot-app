@@ -1,13 +1,19 @@
 // ─── STOK.JS v3 — basis dari produk, keluar dari jurnal ───────
 
 // ─── STATUS BADGE — 5-level velocity (konsep China: cash jangan mandeg di stok) ───
-// Fast   : sales 7hr > 0                          → restock agresif
-// Slow   : sales 7hr = 0, sales 30hr > 0          → monitor, promo dulu
-// Dead   : sales 30hr = 0, sales 90hr > 0         → BLOCK restock, clearance
-// Zombie : sales 90hr = 0                         → discontinue, jual rugi
-// Habis  : sisa <= 0                              → urgent jika Fast, ignore jika Dead/Zombie
+// Fast   : sales 7hr >= 7 pcs DAN sales 30hr >= 30 pcs → restock agresif
+// Slow   : bukan Fast, sales 30hr > 0                  → monitor, promo dulu
+// Dead   : sales 30hr = 0, sales 90hr > 0              → BLOCK restock, clearance
+// Zombie : sales 90hr = 0                              → discontinue, jual rugi
+// Habis  : sisa <= 0                                   → urgent jika Fast, ignore jika Dead/Zombie
+// SUMBER TUNGGAL aturan Fast. Dipakai juga di restock.js, dashboard.js (SKU Kritis).
+var ZV_FAST_7HR  = 7;    // pcs per 7 hari terakhir (per minggu)
+var ZV_FAST_30HR = 30;   // pcs per 30 hari terakhir (per bulan)
+function zIsFast(sales7, sales30) {
+  return (sales7 || 0) >= ZV_FAST_7HR && (sales30 || 0) >= ZV_FAST_30HR;
+}
 function _stokVelocity(sales7, sales30, sales90) {
-  if ((sales7  || 0) > 0) return 'fast';
+  if (zIsFast(sales7, sales30)) return 'fast';
   if ((sales30 || 0) > 0) return 'slow';
   if ((sales90 || 0) > 0) return 'dead';
   return 'zombie';

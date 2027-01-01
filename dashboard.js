@@ -2648,10 +2648,14 @@ async function loadDashboard() {
     // Build sales30Map dari _jpData30 (reuse, no extra fetch)
     // Filter CANCELLED sama seperti stok.js
     const _sales30Map = {};
+    const _sales7Map  = {};
+    const _tgl7Dash   = _localDateOffset(7);   // sama dengan stok.js (gte 7 hari lalu)
     (_jpData30 || []).forEach(j => {
       if ((j.order_status || '') === 'CANCELLED') return;
       const key = (j.sku || '').toUpperCase();
-      if (key) _sales30Map[key] = (_sales30Map[key] || 0) + (j.qty || 0);
+      if (!key) return;
+      _sales30Map[key] = (_sales30Map[key] || 0) + (j.qty || 0);
+      if ((j.tanggal || '') >= _tgl7Dash) _sales7Map[key] = (_sales7Map[key] || 0) + (j.qty || 0);
     });
 
     // Build supplier lead_time map: boss (uppercase) → lead_time (hari)
@@ -2676,6 +2680,7 @@ async function loadDashboard() {
         stok_masuk:      masuk,
         stok_keluar:     keluar,
         sisa,
+        sales7:          _sales7Map[skuKey] || 0,
         sales30,
         nilai_stok:      sisa > 0 ? sisa * (p.hpp || 0) : 0
       };
@@ -2695,7 +2700,7 @@ async function loadDashboard() {
     const kritis = _dashStokData.filter(r => {
       if ((r.kategori_produk || 'aktif') !== 'aktif') return false;
       if (r.dropship) return false;   // dropship tidak disetok → tidak pernah "kritis"
-      const isFast = (r.sales30 || 0) > 0; // fast = ada penjualan 30hr terakhir
+      const isFast = zIsFast(r.sales7, r.sales30); // fast = >=7 pcs/7hr DAN >=30 pcs/30hr (aturan stok.js)
       if (!isFast) return false;
       const leadTime = _supplierLeadMap[(r.boss || '').toUpperCase()] || 7;
       if (r.sisa <= 0) return true; // habis = selalu kritis kalau fast
