@@ -1,3 +1,27 @@
+// ── Animasi tombol Refresh (GLOBAL): setiap tombol yang ikonnya ti-refresh berputar saat diklik.
+//    Tidak perlu ditambahkan per halaman. Tombol nav (Re-Stock di sidebar) dikecualikan.
+(function () {
+  if (window._znRfInit) return;
+  window._znRfInit = true;
+  var st = document.createElement('style');
+  st.textContent = '@keyframes zn-rf-spin{to{transform:rotate(360deg)}}' +
+    '.zn-rf-spin{display:inline-block;transform-origin:50% 50%;animation:zn-rf-spin .8s cubic-bezier(.4,.1,.3,1) 1}';
+  document.head.appendChild(st);
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button, .btn') : null;
+    if (!btn || btn.disabled || btn.classList.contains('nav-item')) return;
+    var ic = btn.querySelector('i.ti-refresh');
+    if (!ic || ic.classList.contains('zn-rf-spin') || ic.classList.contains('nw-refresh-spin')) return;   // nw-refresh sudah punya animasi sendiri
+    ic.classList.remove('zn-rf-spin');
+    void ic.offsetWidth;                      // restart animasi walau diklik berulang
+    ic.classList.add('zn-rf-spin');
+    ic.addEventListener('animationend', function done() {
+      ic.classList.remove('zn-rf-spin');
+      ic.removeEventListener('animationend', done);
+    });
+  }, true);
+})();
+
 // ── Aturan Fast (SUMBER TUNGGAL): dipakai stok.js, restock.js, dashboard.js (SKU Kritis).
 //    Fast = penjualan 7 hari >= 7 pcs DAN penjualan 30 hari >= 30 pcs.
 //    Didefinisikan di app.js karena file ini dimuat paling awal (sebelum dashboard.js & stok.js).
