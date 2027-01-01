@@ -688,6 +688,12 @@ function _kasInjectSheets() {
       <label class="kas-brimo-label">Hutang Barang <span style="color:var(--ink3);font-weight:400">(tautkan ke bon)</span></label>
       <div id="kas-hutang-body"></div>
     </div>
+    <!-- TENOR CICILAN — muncul otomatis kalau tipe Uang Keluar & akun Kredit = kewajiban ber-jatuh tempo (mis. S-PAYLATER). -->
+    <div class="kas-brimo-field" id="kas-tenor-wrap" style="display:none">
+      <label class="kas-brimo-label">Tenor Cicilan <span style="color:var(--ink3);font-weight:400">(berapa kali bayar)</span></label>
+      <div id="kas-tenor-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      <div id="kas-tenor-info" style="font-size:12px;color:var(--ink2);margin-top:6px"></div>
+    </div>
     <div class="kas-brimo-field">
       <label class="kas-brimo-label">Keterangan</label>
       <input type="text" id="kas-jrn-ket" class="kas-brimo-input" placeholder="mis: bayar iklan Shopee...">
@@ -2779,6 +2785,61 @@ function kasOnTipeChange() {
   kasHitungJurnal();
 }
 
+// ── TENOR CICILAN ─────────────────────────────────────────────────────────────
+//   Angsuran ke-i (i=0..N-1) jatuh tanggal yang sama tiap bulan: 25 Des → 25 Jan → 25 Feb.
+//   Tiap angsuran = satu pasang jurnal (beban debit, kewajiban kredit) senilai nominal/N; sisa pembagian masuk angsuran terakhir.
+var _kasTenor = 1;
+function kasTenorAktif() {
+  var w = document.getElementById('kas-tenor-wrap');
+  return (w && w.style.display !== 'none') ? (_kasTenor || 1) : 1;
+}
+function kasTenorTgl(tglStr, i) {      // tanggal angsuran ke-i (i mulai 0), hari tetap, dibatasi akhir bulan
+  var p = String(tglStr).split('-');
+  var y = +p[0], m = +p[1] - 1 + i, d = +p[2];
+  var ym = new Date(y, m, 1);
+  var dim = new Date(ym.getFullYear(), ym.getMonth() + 1, 0).getDate();
+  var dt = new Date(ym.getFullYear(), ym.getMonth(), Math.min(d, dim));
+  return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+}
+function kasTenorRefresh() {
+  var wrap = document.getElementById('kas-tenor-wrap');
+  if (!wrap) return;
+  var tipe = (document.getElementById('kas-jrn-tipe') || {}).value;
+  var akunK = _kasAkunMap[(document.getElementById('kas-jrn-akun-kredit') || {}).value];
+  var bisa = tipe === 'keluar' && akunK && akunK.kelompok === 'kewajiban' && parseInt(akunK.jatuh_tempo_tgl, 10) > 0;
+  wrap.style.display = bisa ? '' : 'none';
+  if (!bisa) { _kasTenor = 1; return; }
+  var chips = document.getElementById('kas-tenor-chips');
+  if (chips && !chips.dataset.ok) {
+    chips.dataset.ok = '1';
+    chips.innerHTML = [1, 3, 6, 12].map(function(n) {
+      return '<button type="button" class="btn btn-sm kas-tenor-chip" data-n="' + n + '" onclick="kasTenorSet(' + n + ')">' + n + 'x</button>';
+    }).join('');
+  }
+  kasTenorSet(_kasTenor);
+}
+function kasTenorSet(n) {
+  _kasTenor = Math.max(1, parseInt(n, 10) || 1);
+  document.querySelectorAll('.kas-tenor-chip').forEach(function(b) {
+    var on = parseInt(b.dataset.n, 10) === _kasTenor;
+    b.classList.toggle('btn-primary', on);
+  });
+  var nomEl = document.getElementById('kas-jrn-nominal');
+  var nominal = nomEl ? parseInt(nomEl.value, 10) || 0 : 0;
+  var tgl = (document.getElementById('kas-jrn-tgl') || {}).value;
+  var info = document.getElementById('kas-tenor-info');
+  if (!info) return;
+  if (_kasTenor === 1) { info.textContent = 'Sekali bayar (tanpa cicilan)'; return; }
+  if (!nominal || !tgl) { info.textContent = 'Isi nominal dan tanggal dulu'; return; }
+  var per = Math.floor(nominal / _kasTenor);
+  var daftar = [];
+  for (var i = 0; i < _kasTenor; i++) {
+    var t = new Date(kasTenorTgl(tgl, i) + 'T00:00:00');
+    daftar.push(t.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }));
+  }
+  info.textContent = _kasTenor + ' cicilan · ' + fmtRpFull(per) + ' per angsuran · tanggal ' + daftar.join(', ');
+}
+
 function kasHitungJurnal() {
   // nominal dari hidden field (BRImo flow simpan di sini)
   var nomEl = document.getElementById('kas-jrn-nominal');
@@ -2790,6 +2851,7 @@ function kasHitungJurnal() {
   const preview = document.getElementById('kas-preview-entry');
   kasSplitEvaluate();
   kasHutangRefresh();
+  kasTenorRefresh();
   if (!preview) return;
   if (!nominal || !akunD || !akunK) { preview.style.display = 'none'; return; }
   const fmtRp = v => fmtRpFull(v);
@@ -2969,6 +3031,22 @@ async function kasSimpanJurnal() {
     _kasSplitRows.forEach(r => kreditRows.push({ akun_kredit_id: r.akunId, nominal: r.nominal }));
   }
 
+  // ── CICILAN (tenor): pecah jadi N angsuran, tiap angsuran = satu baris jurnal di tanggal sendiri ──
+  const tenorN = tipe === 'keluar' ? kasTenorAktif() : 1;
+  if (tenorN > 1) {
+    if (splitActive) { alert('Cicilan tidak bisa digabung dengan patungan. Pilih tenor 1x atau hapus patungan.'); return; }
+    const _t = kasHutangTautan();
+    if (_t && (_t.sup || _t.adaHutang)) { alert('Cicilan tidak bisa ditautkan ke bon hutang barang. Pilih tenor 1x.'); return; }
+    kreditRows = [];
+    let sisaNom = nominal;
+    for (let i = 0; i < tenorN; i++) {
+      const per = (i === tenorN - 1) ? sisaNom : Math.floor(nominal / tenorN);
+      sisaNom -= per;
+      kreditRows.push({ akun_kredit_id: akunKId, nominal: per, tanggal: kasTenorTgl(tgl, i),
+        ket: (ket0 => (ket0 ? ket0 + ' · ' : '') + 'cicilan ' + (i + 1) + '/' + tenorN)((document.getElementById('kas-jrn-ket').value || '').trim()) });
+    }
+  }
+
   // ── HUTANG BARANG: tautkan pembayaran ke bon supplier (lihat blok "HUTANG BARANG") ──
   const tautan = tipe === 'keluar' ? kasHutangTautan() : null;
   let tautBon = null;   // {sup, bonIds, alokasi, items} kalau pembayaran ini ditautkan ke bon
@@ -2994,8 +3072,8 @@ async function kasSimpanJurnal() {
     const jurnalBaru = [];   // id jurnal yang baru ditulis, untuk dibatalkan kalau penautan bon gagal
     for (const kr of kreditRows) {
       const hasil = await dbInsert('jurnal', {
-        tanggal:        tgl,
-        keterangan:     ket,
+        tanggal:        kr.tanggal || tgl,
+        keterangan:     kr.ket || ket,
         referensi:      ref,
         tipe:           tipeDb,
         akun_debit_id:  akunDId,
