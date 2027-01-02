@@ -2969,7 +2969,7 @@ function _hsNotaCss() {
     '.hs-nota-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer;padding-bottom:8px;border-bottom:1px dashed var(--ink3)}' +
     '.hs-nota-hari{font-weight:800;font-size:17px;line-height:1.2;color:var(--ink)}' +
     '.hs-nota-tgl{font-size:13px;color:var(--ink3);margin-top:3px}' +
-    '#hs-bongrp-list{max-height:min(68vh,620px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:4px}' +
+    '#hs-bongrp-list{max-height:min(66vh,600px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:4px;padding-bottom:6px}' +
     '.hs-nota-tbl{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px}' +
     '.hs-nota-tbl th{text-align:left;font-size:10px;color:var(--ink3);font-weight:600;padding:3px 4px;border-bottom:1px solid var(--ink3)}' +
     '.hs-nota-tbl td{padding:5px 4px;border-bottom:1px solid rgba(0,0,0,0.06);color:var(--ink)}' +
@@ -3050,6 +3050,7 @@ async function hsOpenBonGrup(supplierId) {
   var bons = _hsBonList.filter(function(b) { return b.supplier_id === supplierId && b.status !== 'lunas'; })
     .sort(function(a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)); });
   _hsNotaCss();
+  _hsBongrpFooter();
   document.getElementById('hs-bongrp-title').textContent = (sup ? sup.nama : '—') + ' · ' + bons.length + ' bon';
   var host = document.getElementById('hs-bongrp-list');
   host.innerHTML = '<div style="color:var(--ink3);font-size:12px;padding:12px">Memuat rincian…</div>';
@@ -3065,6 +3066,16 @@ async function hsOpenBonGrup(supplierId) {
   _hsBongrpState = { bons: bons, itemsByBon: itemsByBon, tokoMap: tokoMap };
   _hsBongrpMode = 'hari';
   _hsBongrpRender();
+}
+// Footer di bawah area scroll modal (tetap terlihat di bawah, isi daftar yang di-scroll)
+function _hsBongrpFooter() {
+  var host = document.getElementById('hs-bongrp-list');
+  if (!host || document.getElementById('hs-bongrp-foot')) return;
+  var f = document.createElement('div');
+  f.id = 'hs-bongrp-foot';
+  f.textContent = '\u00a9 2027 ZENOOT';
+  f.style.cssText = 'text-align:center;font-size:11px;color:var(--ink3);padding:10px 0 2px;letter-spacing:.5px';
+  host.insertAdjacentElement('afterend', f);
 }
 var _hsBongrpState = null, _hsBongrpMode = 'hari';   // mode: 'hari' (per bon) | 'sku' (per SKU)
 function hsBongrpToggle() {
