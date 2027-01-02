@@ -2957,13 +2957,71 @@ async function hsPdfBagikan() {
 }
 
 // ─── BON LIST ─────────────────────────────────────────────────
-function hsOpenBonGrup(supplierId) {
+// ── Modal "Supplier · N bon": tiap bon tampil seperti nota
+//    (header supplier · hari · tanggal, daftar SKU variasi + harga supplier per pcs, total di bawah).
+var _hsNotaCssOk = false;
+function _hsNotaCss() {
+  if (_hsNotaCssOk) return;
+  _hsNotaCssOk = true;
+  var st = document.createElement('style');
+  st.textContent =
+    '.hs-nota{background:var(--cream2);border:1px solid var(--ink3);border-radius:10px;padding:10px 12px;margin-bottom:10px}' +
+    '.hs-nota-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer;padding-bottom:8px;border-bottom:1px dashed var(--ink3)}' +
+    '.hs-nota-sup{font-weight:800;font-size:14px;color:var(--ink)}' +
+    '.hs-nota-tgl{font-size:11px;color:var(--ink3);margin-top:2px}' +
+    '.hs-nota-tbl{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px}' +
+    '.hs-nota-tbl th{text-align:left;font-size:10px;color:var(--ink3);font-weight:600;padding:3px 4px;border-bottom:1px solid var(--ink3)}' +
+    '.hs-nota-tbl td{padding:5px 4px;border-bottom:1px solid rgba(0,0,0,0.06);color:var(--ink)}' +
+    '.hs-nota-tbl .r{text-align:right;white-space:nowrap}' +
+    '.hs-nota-var{font-size:10px;color:var(--ink3)}' +
+    '.hs-nota-total{display:flex;justify-content:space-between;align-items:center;border-top:2px solid var(--ink);padding-top:6px;font-weight:800;font-size:14px;color:var(--ink)}' +
+    '.hs-nota-sisa{display:flex;justify-content:space-between;font-size:12px;margin-top:4px}';
+  document.head.appendChild(st);
+}
+function _hsNotaHtml(b, items) {
+  var supplier = _hsSupplierList.find(function(x) { return x.id === b.supplier_id; });
+  var st = _hsSisaBon(b);
+  var hari = _hsNamaHari(b.tanggal);
+  var rows = items.length ? items.map(function(it) {
+    var qty = it.qty || 0, hLsn = it.harga_satuan || 0, hPcs = hLsn / 12;
+    var sub = (it.subtotal != null) ? it.subtotal : Math.round(qty * hPcs);
+    var sku = it.nama_supplier || it.nama_internal || '—';
+    var varian = it.varian_warna || '';
+    return '<tr><td>' + _hsEsc(sku) + (varian ? '<div class="hs-nota-var">' + _hsEsc(varian) + '</div>' : '') + '</td>' +
+      '<td class="r">' + qty + '</td>' +
+      '<td class="r">' + (hLsn ? fmtRpFull(Math.round(hPcs)) : '<span style="color:var(--warn)">belum ada</span>') + '</td>' +
+      '<td class="r">' + (hLsn ? fmtRpFull(sub) : '—') + '</td></tr>';
+  }).join('') : '<tr><td colspan="4" style="color:var(--ink3);font-style:italic">belum ada rincian barang</td></tr>';
+  return '<div class="hs-nota">' +
+    '<div class="hs-nota-head" onclick="hsBonGrupBuka(' + b.id + ')">' +
+      '<div><div class="hs-nota-sup">' + _hsEsc(supplier ? supplier.nama : '—') + '</div>' +
+      '<div class="hs-nota-tgl">' + (hari ? hari + ' · ' : '') + _hsFmtTgl(b.tanggal) + _hsBonNotaLabel(b) + '</div></div>' +
+      '<div class="hs-bon-badge ' + (st.sisa <= 0 ? 'hs-badge-lunas' : 'hs-badge-belum') + '">' + (st.sisa <= 0 ? 'Lunas' : 'Belum Lunas') + '</div>' +
+    '</div>' +
+    '<table class="hs-nota-tbl"><thead><tr><th>SKU Variasi</th><th class="r">Qty</th><th class="r">Harga/pcs</th><th class="r">Subtotal</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div class="hs-nota-total"><span>Total</span><span>' + fmtRpFull(b.total || 0) + '</span></div>' +
+    (st.sisa > 0 ? '<div class="hs-nota-sisa"><span style="color:var(--ink3)">Sisa</span><b style="color:var(--danger)">' + fmtRpFull(st.sisa) + '</b></div>' : '') +
+  '</div>';
+}
+async function hsOpenBonGrup(supplierId) {
   var sup = _hsSupplierList.find(function(x) { return x.id === supplierId; });
   var bons = _hsBonList.filter(function(b) { return b.supplier_id === supplierId && b.status !== 'lunas'; })
     .sort(function(a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)); });
+  _hsNotaCss();
   document.getElementById('hs-bongrp-title').textContent = (sup ? sup.nama : '—') + ' · ' + bons.length + ' bon';
-  document.getElementById('hs-bongrp-list').innerHTML = bons.map(function(b) { return _hsBonCardHtml(b, 'hsBonGrupBuka(' + b.id + ')'); }).join('');
+  var host = document.getElementById('hs-bongrp-list');
+  host.innerHTML = '<div style="color:var(--ink3);font-size:12px;padding:12px">Memuat rincian…</div>';
   document.getElementById('hs-bongrp-overlay').classList.add('open');
+  var itemsByBon = {};
+  if (bons.length) {
+    try {
+      var rows = await dbGet('hutang_bon_item', '&bon_id=in.(' + bons.map(function(b) { return b.id; }).join(',') + ')&order=id.asc');
+      rows.forEach(function(it) { (itemsByBon[it.bon_id] = itemsByBon[it.bon_id] || []).push(it); });
+    } catch (e) { /* tampilkan bon tanpa rincian */ }
+  }
+  host.innerHTML = bons.length
+    ? bons.map(function(b) { return _hsNotaHtml(b, itemsByBon[b.id] || []); }).join('')
+    : '<div style="color:var(--ink3);font-size:12px;padding:12px">Tidak ada bon belum lunas.</div>';
 }
 function hsBonGrupClose() {
   var ov = document.getElementById('hs-bongrp-overlay');
