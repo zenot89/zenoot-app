@@ -3096,16 +3096,23 @@ function _hsBongrpSetup() {
   var host = document.getElementById('hs-bongrp-list');
   var title = document.getElementById('hs-bongrp-title');
   if (!host || !title) return;
+  // Tinggi sheet mengikuti isi (tidak ada ruang kosong di bawah); hanya daftar yang di-scroll
+  host.style.flex = '0 1 auto';
+  host.style.height = 'auto';
+  host.style.minHeight = '0';
+  host.style.scrollbarGutter = 'stable';
+  if (host.parentNode) { host.parentNode.style.minHeight = '0'; host.parentNode.style.height = 'auto'; }
   if (!document.getElementById('hs-bongrp-rinc')) {
     var r = document.createElement('div');
     r.id = 'hs-bongrp-rinc';
+    r.style.padding = '0 12px 0 0';   // lebar ringkasan sejajar kartu bon (ruang untuk gutter scroll)
     host.parentNode.insertBefore(r, host);
   }
   if (!document.getElementById('hs-bongrp-toggle')) {
     // Bungkus judul + tombol dalam satu baris sendiri (induk sheet tidak diubah)
     var wrap = document.createElement('div');
     wrap.id = 'hs-bongrp-head';
-    wrap.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%';
+    wrap.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding-right:48px;box-sizing:border-box';
     title.parentNode.insertBefore(wrap, title);
     wrap.appendChild(title);
     title.style.margin = '0';
