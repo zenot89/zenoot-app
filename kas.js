@@ -2889,10 +2889,10 @@ function kasHutangRefresh() {
 // Otomatis dari nama akun kewajiban (mis. "Hutang Dropship", "HUTANG PO"). Tidak perlu centang apa pun.
 function _kasJenisHutangBon(akun) {
   if (!akun) return null;
-  if (String(akun.kelompok || '').trim().toLowerCase() !== 'kewajiban') return null;
   var n = String(akun.nama || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!/hutang/.test(n)) return null;
   if (/dropship/.test(n)) return 'ds';
-  if (/^hutang p\.?o\b/.test(n)) return 'po';
+  if (/\bp\.?o\b/.test(n)) return 'po';
   return null;
 }
 // Hutang Dropship / Hutang P.O: bon disaring sesuai jenis akun debit. Akun Hutang Barang biasa = semua bon.
