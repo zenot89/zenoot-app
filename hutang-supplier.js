@@ -2967,8 +2967,9 @@ function _hsNotaCss() {
   st.textContent =
     '.hs-nota{background:var(--cream2);border:1px solid var(--ink3);border-radius:10px;padding:10px 12px;margin-bottom:10px}' +
     '.hs-nota-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer;padding-bottom:8px;border-bottom:1px dashed var(--ink3)}' +
-    '.hs-nota-sup{font-weight:800;font-size:14px;color:var(--ink)}' +
-    '.hs-nota-tgl{font-size:11px;color:var(--ink3);margin-top:2px}' +
+    '.hs-nota-hari{font-weight:800;font-size:17px;line-height:1.2;color:var(--ink)}' +
+    '.hs-nota-tgl{font-size:13px;color:var(--ink3);margin-top:3px}' +
+    '#hs-bongrp-list{max-height:min(68vh,620px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:4px}' +
     '.hs-nota-tbl{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px}' +
     '.hs-nota-tbl th{text-align:left;font-size:10px;color:var(--ink3);font-weight:600;padding:3px 4px;border-bottom:1px solid var(--ink3)}' +
     '.hs-nota-tbl td{padding:5px 4px;border-bottom:1px solid rgba(0,0,0,0.06);color:var(--ink)}' +
@@ -2979,7 +2980,6 @@ function _hsNotaCss() {
   document.head.appendChild(st);
 }
 function _hsNotaHtml(b, items) {
-  var supplier = _hsSupplierList.find(function(x) { return x.id === b.supplier_id; });
   var st = _hsSisaBon(b);
   var hari = _hsNamaHari(b.tanggal);
   var rows = items.length ? items.map(function(it) {
@@ -2994,8 +2994,8 @@ function _hsNotaHtml(b, items) {
   }).join('') : '<tr><td colspan="4" style="color:var(--ink3);font-style:italic">belum ada rincian barang</td></tr>';
   return '<div class="hs-nota">' +
     '<div class="hs-nota-head" onclick="hsBonGrupBuka(' + b.id + ')">' +
-      '<div><div class="hs-nota-sup">' + _hsEsc(supplier ? supplier.nama : '—') + '</div>' +
-      '<div class="hs-nota-tgl">' + (hari ? hari + ' · ' : '') + _hsFmtTgl(b.tanggal) + _hsBonNotaLabel(b) + '</div></div>' +
+      '<div><div class="hs-nota-hari">' + _hsEsc(hari || '—') + '</div>' +
+      '<div class="hs-nota-tgl">' + _hsFmtTgl(b.tanggal) + _hsBonNotaLabel(b) + '</div></div>' +
       '<div class="hs-bon-badge ' + (st.sisa <= 0 ? 'hs-badge-lunas' : 'hs-badge-belum') + '">' + (st.sisa <= 0 ? 'Lunas' : 'Belum Lunas') + '</div>' +
     '</div>' +
     '<table class="hs-nota-tbl"><thead><tr><th>SKU Variasi</th><th class="r">Qty</th><th class="r">Harga/pcs</th><th class="r">Subtotal</th></tr></thead><tbody>' + rows + '</tbody></table>' +
