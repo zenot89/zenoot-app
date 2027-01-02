@@ -2850,11 +2850,12 @@ async function hsBuildAndDeliverBonPDF(supplierId, logoDataUrl, urutan) {
     });
   }
 
-  // Nama file: BON <SUPPLIER> <tgl awal dd-mm> - <tgl akhir dd-mm-yyyy>.pdf  (contoh: BON MAGRA 26-12 - 02-01-2027.pdf)
-  var _isoList = list.map(function(b) { return String(b.tanggal || ''); }).filter(Boolean).sort();
-  var _ddmm = function(iso) { var p = iso.split('-'); return p[2] + '-' + p[1]; };
-  var _ddmmyyyy = function(iso) { var p = iso.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; };
-  var rentangNama = _isoList.length ? (_ddmm(_isoList[0]) + ' - ' + _ddmmyyyy(_isoList[_isoList.length - 1])) : tglExportStr;
+  // Nama file: BON <SUPPLIER> <Senin minggu ini dd-mm> - <Sabtu minggu ini dd-mm-yyyy>.pdf  (contoh: BON MAGRA 28-12 - 02-01-2027.pdf)
+  var _now = new Date();
+  var _sen = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate() - ((_now.getDay() + 6) % 7));
+  var _sab = new Date(_sen.getFullYear(), _sen.getMonth(), _sen.getDate() + 5);
+  var _p2 = function(n) { return String(n).padStart(2, '0'); };
+  var rentangNama = _p2(_sen.getDate()) + '-' + _p2(_sen.getMonth() + 1) + ' - ' + _p2(_sab.getDate()) + '-' + _p2(_sab.getMonth() + 1) + '-' + _sab.getFullYear();
   var fileName = 'BON ' + String(namaSup).toUpperCase().replace(/[\\\/:*?"<>|]+/g, '').trim() + ' ' + rentangNama + '.pdf';
 
   // Delivery: pratinjau dulu (Buka / Simpan / Bagikan). Promise selesai saat pratinjau ditutup → export semua supplier jalan satu per satu.
@@ -2973,7 +2974,7 @@ function _hsNotaCss() {
     '.hs-nota-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer;padding-bottom:8px;border-bottom:1px dashed var(--ink3)}' +
     '.hs-nota-hari{font-weight:800;font-size:17px;line-height:1.2;color:var(--ink)}' +
     '.hs-nota-tgl{font-size:13px;color:var(--ink3);margin-top:3px}' +
-    '#hs-bongrp-list{max-height:min(66vh,600px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:4px;padding-bottom:6px}' +
+    '#hs-bongrp-list{max-height:min(56vh,520px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:4px;padding-bottom:6px}' +
     '.hs-nota-tbl{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px}' +
     '.hs-nota-tbl th{text-align:left;font-size:10px;color:var(--ink3);font-weight:600;padding:3px 4px;border-bottom:1px solid var(--ink3)}' +
     '.hs-nota-tbl td{padding:5px 4px;border-bottom:1px solid rgba(0,0,0,0.06);color:var(--ink)}' +
@@ -3063,6 +3064,7 @@ async function hsOpenBonGrup(supplierId) {
     .sort(function(a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)); });
   _hsNotaCss();
   _hsBongrpFooter();
+  _hsBongrpSetup();
   document.getElementById('hs-bongrp-title').textContent = (sup ? sup.nama : '—') + ' · ' + bons.length + ' bon';
   var host = document.getElementById('hs-bongrp-list');
   host.innerHTML = '<div style="color:var(--ink3);font-size:12px;padding:12px">Memuat rincian…</div>';
@@ -3089,6 +3091,32 @@ function _hsBongrpFooter() {
   f.style.cssText = 'text-align:center;font-size:11px;color:var(--ink3);padding:10px 0 2px;letter-spacing:.5px';
   host.insertAdjacentElement('afterend', f);
 }
+// Susunan modal: judul + tombol (sejajar) · ringkasan (diam) · daftar bon (area scroll) · footer
+function _hsBongrpSetup() {
+  var host = document.getElementById('hs-bongrp-list');
+  var title = document.getElementById('hs-bongrp-title');
+  if (!host || !title) return;
+  if (!document.getElementById('hs-bongrp-rinc')) {
+    var r = document.createElement('div');
+    r.id = 'hs-bongrp-rinc';
+    host.parentNode.insertBefore(r, host);
+  }
+  if (!document.getElementById('hs-bongrp-toggle')) {
+    var head = title.parentNode;
+    head.style.display = 'flex';
+    head.style.alignItems = 'center';
+    head.style.gap = '8px';
+    title.style.flex = '1';
+    title.style.minWidth = '0';
+    var btn = document.createElement('button');
+    btn.id = 'hs-bongrp-toggle';
+    btn.type = 'button';
+    btn.className = 'btn btn-sm';
+    btn.style.whiteSpace = 'nowrap';
+    btn.onclick = function() { hsBongrpToggle(); };
+    title.insertAdjacentElement('afterend', btn);
+  }
+}
 var _hsBongrpState = null, _hsBongrpMode = 'hari';   // mode: 'hari' (per bon) | 'sku' (per SKU)
 function hsBongrpToggle() {
   _hsBongrpMode = _hsBongrpMode === 'hari' ? 'sku' : 'hari';
@@ -3096,6 +3124,8 @@ function hsBongrpToggle() {
 }
 function _hsBongrpRender() {
   var host = document.getElementById('hs-bongrp-list');
+  var rinc = document.getElementById('hs-bongrp-rinc');
+  var btn = document.getElementById('hs-bongrp-toggle');
   var st = _hsBongrpState;
   if (!host || !st) return;
   var totQty = 0, totIdr = 0;
@@ -3103,17 +3133,16 @@ function _hsBongrpRender() {
     totIdr += b.total || 0;
     (st.itemsByBon[b.id] || []).forEach(function(it) { totQty += it.qty || 0; });
   });
-  var rincian = '<div class="hs-rinc">' +
+  if (rinc) rinc.innerHTML = '<div class="hs-rinc">' +
       '<div class="hs-rinc-box"><div class="hs-rinc-lbl">Total Qty</div><div class="hs-rinc-val">' + totQty + ' pcs</div></div>' +
       '<div class="hs-rinc-box"><div class="hs-rinc-lbl">Total IDR</div><div class="hs-rinc-val">' + fmtRpFull(totIdr) + '</div></div>' +
-    '</div>' +
-    '<button type="button" class="btn btn-sm" onclick="hsBongrpToggle()" style="margin:0 0 10px">' +
-      (_hsBongrpMode === 'hari' ? 'Lihat per SKU' : 'Lihat per hari') + '</button>';
+    '</div>';
+  if (btn) btn.textContent = _hsBongrpMode === 'hari' ? 'Lihat per SKU' : 'Lihat per hari';
   var body;
   if (!st.bons.length) body = '<div style="color:var(--ink3);font-size:12px;padding:12px">Tidak ada bon belum lunas.</div>';
   else if (_hsBongrpMode === 'sku') body = _hsNotaPerSkuHtml(st.bons, st.itemsByBon);
   else body = st.bons.map(function(b) { return _hsNotaHtml(b, st.itemsByBon[b.id] || [], st.tokoMap); }).join('');
-  host.innerHTML = rincian + body;
+  host.innerHTML = body;
 }
 // Tampilan per SKU: header = nama katalog (mis. DIANDRA), baris = varian (mis. Diandra_Mahogany), total qty & IDR di bawah tiap katalog.
 function _hsNotaPerSkuHtml(bons, itemsByBon) {
