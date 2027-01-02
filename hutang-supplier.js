@@ -2991,17 +2991,25 @@ async function _hsNotaLoadToko(bons, itemsByBon) {
   if (!tgls.length) return out;
   var jp = [], chMap = {};
   try {
-    jp = await dbGet('jurnal_penjualan', '&select=sku,qty,tanggal,channel_id&kirim_dropship=eq.true&tanggal=in.(' + tgls.join(',') + ')') || [];
+    // Semua penjualan pada tanggal bon (tidak hanya flag kirim_dropship), supaya channel Dropship ikut terbaca
+    jp = await dbGet('jurnal_penjualan', '&select=sku,qty,tanggal,channel_id,kirim_dropship&tanggal=in.(' + tgls.join(',') + ')') || [];
   } catch (e) { jp = []; }
   try { (await dbGet('channels', '&select=id,nama') || []).forEach(function(c) { chMap[c.id] = c.nama; }); } catch (e) {}
   bons.forEach(function(b) {
     var jpB = jp.filter(function(r) { return String(r.tanggal) === String(b.tanggal); });
     (itemsByBon[b.id] || []).forEach(function(it) {
-      var keys = [it.varian_warna, it.nama_internal, it.nama_supplier]
-        .map(function(x) { return String(x || '').trim().toUpperCase(); }).filter(Boolean);
+      var nk = function(x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+      var keys = [it.varian_warna, it.nama_internal, it.nama_supplier].map(nk).filter(Boolean);
       var per = {};
-      jpB.filter(function(r) { return keys.indexOf(String(r.sku || '').trim().toUpperCase()) !== -1; })
-         .forEach(function(r) { var t = chMap[r.channel_id] || '—'; per[t] = (per[t] || 0) + (r.qty || 0); });
+      var cocok = jpB.filter(function(r) { return keys.indexOf(nk(r.sku)) !== -1; });
+      // Prioritas: penjualan bertanda dropship; kalau tidak ada, pakai penjualan cocok lainnya
+      var dsOnly = cocok.filter(function(r) { return r.kirim_dropship === true; });
+      (dsOnly.length ? dsOnly : cocok)
+         .forEach(function(r) {
+           // Nama toko: dari tabel channels; kalau tidak ketemu, tampilkan id-nya supaya kelihatan sumbernya
+           var t = chMap[r.channel_id] || (r.channel_id != null ? 'Channel #' + r.channel_id : '—');
+           per[t] = (per[t] || 0) + (r.qty || 0);
+         });
       var list = Object.keys(per).map(function(t) { return { toko: t, qty: per[t] }; });
       var sisaQ = (it.qty || 0) - list.reduce(function(x, y) { return x + y.qty; }, 0);
       if (sisaQ > 0 || !list.length) list.push({ toko: '—', qty: list.length ? sisaQ : (it.qty || 0) });
