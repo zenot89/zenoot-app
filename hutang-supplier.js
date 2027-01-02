@@ -842,7 +842,7 @@ document.getElementById('page-hutang-supplier').innerHTML = `
         <div class="hs-sheet-title" id="hs-bayar-gab-title">Bayar Utang</div>
         <button class="hs-sheet-close" onclick="hsCloseSheet('hs-sheet-bayar-gab')"><i class="ti ti-x"></i></button>
       </div>
-      <div class="hs-sheet-body">
+      <div class="hs-sheet-body" style="padding-bottom:12px">
         <div class="hs-detail-summary">
           <div class="hs-detail-summary-txt">
             <div class="hs-detail-summary-total" id="hs-bayar-gab-total">Sisa Rp0</div>
@@ -882,12 +882,14 @@ document.getElementById('page-hutang-supplier').innerHTML = `
             </div>
           </div>
         </div>
-        <div class="hs-form-group">
-          <label>Catatan (opsional)</label>
-          <input type="text" id="hs-bayar-gab-catatan">
-        </div>
         <div class="hs-item-hint" style="margin-bottom:10px">Nominal dialokasikan otomatis ke bon paling lama dulu — kalau lebih dari 1 bon, sisanya lanjut ke bon berikutnya sampai nominal habis.</div>
-        <button class="hs-btn-pill hs-btn-primary" style="width:100%;justify-content:center" onclick="hsSimpanBayarGabungan()"><i class="ti ti-cash"></i> Catat Pembayaran</button>
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <div class="hs-form-group" style="flex:1;margin:0;min-width:0">
+            <label>Catatan (opsional)</label>
+            <input type="text" id="hs-bayar-gab-catatan" style="height:42px;box-sizing:border-box;width:100%">
+          </div>
+          <button onclick="hsSimpanBayarGabungan()" style="height:42px;box-sizing:border-box;padding:0 16px;border:none;border-radius:10px;background:#1f9d55;color:#fff;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;cursor:pointer"><i class="ti ti-cash"></i> Catat Pembayaran</button>
+        </div>
       </div>
     </div>
   </div>
