@@ -3102,19 +3102,21 @@ function _hsBongrpSetup() {
     host.parentNode.insertBefore(r, host);
   }
   if (!document.getElementById('hs-bongrp-toggle')) {
-    var head = title.parentNode;
-    head.style.display = 'flex';
-    head.style.alignItems = 'center';
-    head.style.gap = '8px';
-    title.style.flex = '1';
-    title.style.minWidth = '0';
+    // Bungkus judul + tombol dalam satu baris sendiri (induk sheet tidak diubah)
+    var wrap = document.createElement('div');
+    wrap.id = 'hs-bongrp-head';
+    wrap.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%';
+    title.parentNode.insertBefore(wrap, title);
+    wrap.appendChild(title);
+    title.style.margin = '0';
+    title.style.textAlign = 'left';
     var btn = document.createElement('button');
     btn.id = 'hs-bongrp-toggle';
     btn.type = 'button';
     btn.className = 'btn btn-sm';
     btn.style.whiteSpace = 'nowrap';
     btn.onclick = function() { hsBongrpToggle(); };
-    title.insertAdjacentElement('afterend', btn);
+    wrap.appendChild(btn);
   }
 }
 var _hsBongrpState = null, _hsBongrpMode = 'hari';   // mode: 'hari' (per bon) | 'sku' (per SKU)
