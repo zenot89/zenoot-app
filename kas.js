@@ -1367,7 +1367,9 @@ var _KAS_FLAG_JENIS = [   // saklar sifat per Jenis Akun: [kunci, judul kolom, k
   ['produksi',    'Produksi',    ['beban'], 'Beban produksi: dihitung di Cost Produksi, tidak ikut Beban Operasional'],
   ['hpp',         'HPP',         ['beban'], 'Harga pokok: tidak ikut Beban Operasional'],
   ['harian',      'Harian',      ['beban'], 'Biaya sehari-hari: dipisah dari Beban Operasional'],
-  ['hutang_barang', 'Hutang Barang', ['beban', 'kewajiban'], 'Bayar supplier: kalau akun ini jadi Debit di Transaksi Uang Keluar, muncul hutang barang aktif supaya pembayarannya ditautkan ke bon (mengurangi sisa bon di Hutang Barang)']
+  ['hutang_barang', 'Hutang Barang', ['beban', 'kewajiban'], 'Bayar supplier: kalau akun ini jadi Debit di Transaksi Uang Keluar, muncul hutang barang aktif supaya pembayarannya ditautkan ke bon (mengurangi sisa bon di Hutang Barang)'],
+  ['hutang_dropship', 'Hutang Dropship', ['kewajiban'], 'Bayar hutang dropship: kalau akun ini jadi Debit di Uang Keluar, hanya bon dropship (otomatis dari penjualan) yang muncul untuk ditautkan'],
+  ['hutang_po',       'Hutang P.O',      ['kewajiban'], 'Bayar hutang PO: kalau akun ini jadi Debit di Uang Keluar, hanya bon PO/manual (bukan dropship) yang muncul untuk ditautkan']
 ];
 
 function _kasAkEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -2872,7 +2874,7 @@ function kasHutangRefresh() {
   if (!wrap) return;
   var tipe = (document.getElementById('kas-jrn-tipe') || {}).value;
   var akunD = _kasAkunMap[document.getElementById('kas-jrn-akun-debit').value];
-  var aktif = tipe === 'keluar' && !window.ZENOT_PRIBADI && !!akunD && akunFlag(akunD, 'hutang_barang') && typeof hsMuatHutangAktif === 'function';
+  var aktif = tipe === 'keluar' && !window.ZENOT_PRIBADI && !!akunD && (akunFlag(akunD, 'hutang_barang') || akunFlag(akunD, 'hutang_dropship') || akunFlag(akunD, 'hutang_po')) && typeof hsMuatHutangAktif === 'function';
   wrap.style.display = aktif ? '' : 'none';
   if (!aktif) return;
   var st = _kasHutang;
@@ -2885,9 +2887,22 @@ function kasHutangRefresh() {
     .catch(function(e) { st.grup = []; st.galat = e.message || String(e); })
     .then(function() { st.memuat = false; st.siap = true; if (_kasHutang === st) kasHutangRender(); });
 }
+// Hutang Dropship / Hutang P.O: bon disaring sesuai jenis akun debit. Akun Hutang Barang biasa = semua bon.
+function _kasHutangGrupAktif() {
+  var st = _kasHutang;
+  var el = document.getElementById('kas-jrn-akun-debit');
+  var akunD = el ? _kasAkunMap[el.value] : null;
+  var mode = akunFlag(akunD, 'hutang_dropship') ? 'ds' : (akunFlag(akunD, 'hutang_po') ? 'po' : 'semua');
+  if (mode === 'semua') return st.grup;
+  return st.grup.map(function(g) {
+    var bons = g.bons.filter(function(x) { var ds = _hsBonIsOtomatis(x.bon); return mode === 'ds' ? ds : !ds; });
+    var totalSisa = bons.reduce(function(t, x) { return t + (x.sisa || 0); }, 0);
+    return Object.assign({}, g, { bons: bons, totalSisa: totalSisa });
+  }).filter(function(g) { return g.bons.length > 0; });
+}
 function _kasHutangGrupDipilih() {
   var st = _kasHutang;
-  return st.grup.find(function(g) { return String(g.supplier.id) === String(st.supId); }) || null;
+  return _kasHutangGrupAktif().find(function(g) { return String(g.supplier.id) === String(st.supId); }) || null;
 }
 function kasHutangPilihSup(v) {
   var st = _kasHutang;
@@ -2907,11 +2922,12 @@ function kasHutangRender() {
   var st = _kasHutang;
   var kecil = 'font-size:12px;color:var(--ink3);margin-top:6px';
   if (st.galat) { body.innerHTML = '<div style="' + kecil + '">Gagal memuat hutang barang: ' + _kasAkEsc(st.galat) + '. Transaksi tetap bisa disimpan sebagai jurnal biasa.</div>'; return; }
-  if (!st.grup.length) { body.innerHTML = '<div style="' + kecil + '">Tidak ada hutang barang aktif. Transaksi ini disimpan sebagai jurnal biasa.</div>'; return; }
+  var grupA = _kasHutangGrupAktif();
+  if (!grupA.length) { body.innerHTML = '<div style="' + kecil + '">Tidak ada hutang barang aktif. Transaksi ini disimpan sebagai jurnal biasa.</div>'; return; }
   var nominal = parseInt((document.getElementById('kas-jrn-nominal') || {}).value, 10) || 0;
   var g = _kasHutangGrupDipilih();
   var html = '<select class="kas-brimo-input" onchange="kasHutangPilihSup(this.value)"><option value="">— Tidak ditautkan ke bon —</option>' +
-    st.grup.map(function(x) {
+    grupA.map(function(x) {
       return '<option value="' + x.supplier.id + '"' + (g && g.supplier.id === x.supplier.id ? ' selected' : '') + '>' + _kasAkEsc(x.supplier.nama) + ' — sisa ' + fmtRpFull(x.totalSisa) + ' (' + x.bons.length + ' bon)</option>';
     }).join('') + '</select>';
   if (!g) {
@@ -2945,7 +2961,7 @@ function kasHutangTautan() {
   var st = _kasHutang;
   if (!wrap || wrap.style.display === 'none' || !st.siap || st.galat) return null;
   var g = _kasHutangGrupDipilih();
-  if (!g) return { adaHutang: st.grup.length > 0, sup: null, items: [] };
+  if (!g) return { adaHutang: _kasHutangGrupAktif().length > 0, sup: null, items: [] };
   return { adaHutang: true, sup: g.supplier, items: g.bons.filter(function(x) { return st.pilih[x.bon.id]; }) };
 }
 
