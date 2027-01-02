@@ -1367,9 +1367,7 @@ var _KAS_FLAG_JENIS = [   // saklar sifat per Jenis Akun: [kunci, judul kolom, k
   ['produksi',    'Produksi',    ['beban'], 'Beban produksi: dihitung di Cost Produksi, tidak ikut Beban Operasional'],
   ['hpp',         'HPP',         ['beban'], 'Harga pokok: tidak ikut Beban Operasional'],
   ['harian',      'Harian',      ['beban'], 'Biaya sehari-hari: dipisah dari Beban Operasional'],
-  ['hutang_barang', 'Hutang Barang', ['beban', 'kewajiban'], 'Bayar supplier: kalau akun ini jadi Debit di Transaksi Uang Keluar, muncul hutang barang aktif supaya pembayarannya ditautkan ke bon (mengurangi sisa bon di Hutang Barang)'],
-  ['hutang_dropship', 'Hutang Dropship', ['kewajiban'], 'Bayar hutang dropship: kalau akun ini jadi Debit di Uang Keluar, hanya bon dropship (otomatis dari penjualan) yang muncul untuk ditautkan'],
-  ['hutang_po',       'Hutang P.O',      ['kewajiban'], 'Bayar hutang PO: kalau akun ini jadi Debit di Uang Keluar, hanya bon PO/manual (bukan dropship) yang muncul untuk ditautkan']
+  ['hutang_barang', 'Hutang Barang', ['beban', 'kewajiban'], 'Bayar supplier: kalau akun ini jadi Debit di Transaksi Uang Keluar, muncul hutang barang aktif supaya pembayarannya ditautkan ke bon (mengurangi sisa bon di Hutang Barang)']
 ];
 
 function _kasAkEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -2888,11 +2886,9 @@ function kasHutangRefresh() {
     .then(function() { st.memuat = false; st.siap = true; if (_kasHutang === st) kasHutangRender(); });
 }
 // Jenis hutang bon dari akun debit: 'ds' (Hutang Dropship) | 'po' (Hutang P.O) | null.
-// Saklar jenis dicek dulu; kalau belum dicentang, nama akun kewajiban dipakai (mis. "Hutang Dropship", "HUTANG PO").
+// Otomatis dari nama akun kewajiban (mis. "Hutang Dropship", "HUTANG PO"). Tidak perlu centang apa pun.
 function _kasJenisHutangBon(akun) {
   if (!akun) return null;
-  if (akunFlag(akun, 'hutang_dropship')) return 'ds';
-  if (akunFlag(akun, 'hutang_po')) return 'po';
   if (String(akun.kelompok || '').trim().toLowerCase() !== 'kewajiban') return null;
   var n = String(akun.nama || '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (/dropship/.test(n)) return 'ds';

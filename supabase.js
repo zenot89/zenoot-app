@@ -961,11 +961,24 @@ function akunJenisLoad(paksa) {
   return _akunJenisP;
 }
 var _AKUN_LEGACY_SUB = { kas: 'KAS & BANK', persediaan: 'PERSEDIAAN', operasional: 'BEBAN OPERASIONAL', produksi: 'BEBAN PRODUKSI', hpp: 'HPP', harian: 'BIAYA SEHARI-HARI' };
+// Kas & Bank OTOMATIS (Pribadi & Usaha), tanpa centang:
+//  - akun aset yang namanya kas/bank/e-wallet/tabungan/dompet → kas
+//  - buku Pribadi: semua akun aset → kas, kecuali yang jelas bukan kas (escrow, persediaan, piutang, aset tetap)
+//  - akun yang jenisnya ditandai Persediaan tidak pernah dihitung sebagai kas
+function akunKasOtomatis(a) {
+  if (!a || String(a.kelompok || '').trim().toLowerCase() !== 'aset') return false;
+  var jn = (a.jenis_id != null && typeof _AKUN_JENIS !== 'undefined' && _AKUN_JENIS.byId) ? _AKUN_JENIS.byId[a.jenis_id] : null;
+  if (jn && jn.is_persediaan) return false;
+  var n = String(a.nama || '').toLowerCase();
+  if (/escrow|persediaan|piutang|stok|tetap|kendaraan|peralatan|gedung|tanah|aset/.test(n)) return false;
+  if (window.ZENOT_PRIBADI && a.entitas === 'pribadi') return true;
+  return /\b(kas|bank|bca|bri|bni|bsi|mandiri|blu|bsns|jenius|jago|seabank|dana|gopay|ovo|shopeepay|spay|cash|tabungan|wallet|dompet|personal)\b/.test(n);
+}
 // flag: 'kas' | 'persediaan' | 'operasional' | 'produksi' | 'hpp' | 'harian'
 function akunFlag(a, flag) {
   if (!a) return false;
   // zenOt Pribadi saja: semua akun aset buku pribadi (cash, bank, e-wallet) adalah uang pribadi → selalu dihitung sebagai Kas & Bank, tanpa harus ditandai per jenis
-  if (flag === 'kas' && window.ZENOT_PRIBADI && a.entitas === 'pribadi' && String(a.kelompok || '').trim().toLowerCase() === 'aset') return true;
+  if (flag === 'kas' && akunKasOtomatis(a)) return true;
   var j = (a.jenis_id != null) ? _AKUN_JENIS.byId[a.jenis_id] : null;
   if (j) return !!j['is_' + flag];
   return String(a.sub_kelompok || '').trim().toUpperCase() === _AKUN_LEGACY_SUB[flag];
