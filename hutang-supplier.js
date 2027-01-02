@@ -2976,6 +2976,10 @@ function _hsNotaCss() {
     '.hs-nota-tbl .r{text-align:right;white-space:nowrap}' +
     '.hs-nota-var{font-size:10px;color:var(--ink3)}' +
     '.hs-nota-tbl tfoot td{font-weight:800;font-size:13px;color:var(--ink);border-top:2px solid var(--ink);border-bottom:none;padding-top:7px}' +
+    '.hs-rinc{display:flex;gap:8px;margin-bottom:8px}' +
+    '.hs-rinc-box{flex:1;background:var(--cream2);border:1px solid var(--ink3);border-radius:10px;padding:8px 10px}' +
+    '.hs-rinc-lbl{font-size:11px;color:var(--ink3)}' +
+    '.hs-rinc-val{font-weight:800;font-size:16px;color:var(--ink)}' +
     '.hs-nota-sisa{display:flex;justify-content:space-between;font-size:12px;margin-top:4px}';
   document.head.appendChild(st);
 }
@@ -2993,9 +2997,10 @@ async function _hsNotaLoadToko(bons, itemsByBon) {
   bons.forEach(function(b) {
     var jpB = jp.filter(function(r) { return String(r.tanggal) === String(b.tanggal); });
     (itemsByBon[b.id] || []).forEach(function(it) {
-      var key = String(it.nama_internal || it.nama_supplier || '').trim().toUpperCase();
+      var keys = [it.varian_warna, it.nama_internal, it.nama_supplier]
+        .map(function(x) { return String(x || '').trim().toUpperCase(); }).filter(Boolean);
       var per = {};
-      jpB.filter(function(r) { return String(r.sku || '').trim().toUpperCase() === key; })
+      jpB.filter(function(r) { return keys.indexOf(String(r.sku || '').trim().toUpperCase()) !== -1; })
          .forEach(function(r) { var t = chMap[r.channel_id] || '—'; per[t] = (per[t] || 0) + (r.qty || 0); });
       var list = Object.keys(per).map(function(t) { return { toko: t, qty: per[t] }; });
       var sisaQ = (it.qty || 0) - list.reduce(function(x, y) { return x + y.qty; }, 0);
@@ -3057,9 +3062,69 @@ async function hsOpenBonGrup(supplierId) {
     } catch (e) { /* tampilkan bon tanpa rincian */ }
   }
   var tokoMap = await _hsNotaLoadToko(bons, itemsByBon);
-  host.innerHTML = bons.length
-    ? bons.map(function(b) { return _hsNotaHtml(b, itemsByBon[b.id] || [], tokoMap); }).join('')
-    : '<div style="color:var(--ink3);font-size:12px;padding:12px">Tidak ada bon belum lunas.</div>';
+  _hsBongrpState = { bons: bons, itemsByBon: itemsByBon, tokoMap: tokoMap };
+  _hsBongrpMode = 'hari';
+  _hsBongrpRender();
+}
+var _hsBongrpState = null, _hsBongrpMode = 'hari';   // mode: 'hari' (per bon) | 'sku' (per SKU)
+function hsBongrpToggle() {
+  _hsBongrpMode = _hsBongrpMode === 'hari' ? 'sku' : 'hari';
+  _hsBongrpRender();
+}
+function _hsBongrpRender() {
+  var host = document.getElementById('hs-bongrp-list');
+  var st = _hsBongrpState;
+  if (!host || !st) return;
+  var totQty = 0, totIdr = 0;
+  st.bons.forEach(function(b) {
+    totIdr += b.total || 0;
+    (st.itemsByBon[b.id] || []).forEach(function(it) { totQty += it.qty || 0; });
+  });
+  var rincian = '<div class="hs-rinc">' +
+      '<div class="hs-rinc-box"><div class="hs-rinc-lbl">Total Qty</div><div class="hs-rinc-val">' + totQty + ' pcs</div></div>' +
+      '<div class="hs-rinc-box"><div class="hs-rinc-lbl">Total IDR</div><div class="hs-rinc-val">' + fmtRpFull(totIdr) + '</div></div>' +
+    '</div>' +
+    '<button type="button" class="btn btn-sm" onclick="hsBongrpToggle()" style="margin:0 0 10px">' +
+      (_hsBongrpMode === 'hari' ? 'Lihat per SKU' : 'Lihat per hari') + '</button>';
+  var body;
+  if (!st.bons.length) body = '<div style="color:var(--ink3);font-size:12px;padding:12px">Tidak ada bon belum lunas.</div>';
+  else if (_hsBongrpMode === 'sku') body = _hsNotaPerSkuHtml(st.bons, st.itemsByBon);
+  else body = st.bons.map(function(b) { return _hsNotaHtml(b, st.itemsByBon[b.id] || [], st.tokoMap); }).join('');
+  host.innerHTML = rincian + body;
+}
+// Tampilan per SKU: header = nama katalog (mis. DIANDRA), baris = varian (mis. Diandra_Mahogany), total qty & IDR di bawah tiap katalog.
+function _hsNotaPerSkuHtml(bons, itemsByBon) {
+  var grp = {};
+  bons.forEach(function(b) {
+    (itemsByBon[b.id] || []).forEach(function(it) {
+      var kat = String(it.nama_supplier || it.nama_internal || '—').trim().toUpperCase();
+      var varian = String(it.varian_warna || it.nama_internal || it.nama_supplier || '—').trim();
+      var sub = (it.subtotal != null) ? it.subtotal : Math.round((it.qty || 0) * (it.harga_satuan || 0) / 12);
+      if (!grp[kat]) grp[kat] = { nama: kat, vars: {}, qty: 0, sub: 0 };
+      var g = grp[kat];
+      g.qty += it.qty || 0; g.sub += sub;
+      var vk = varian.toUpperCase();
+      if (!g.vars[vk]) g.vars[vk] = { nama: varian, qty: 0, sub: 0 };
+      g.vars[vk].qty += it.qty || 0; g.vars[vk].sub += sub;
+    });
+  });
+  var keys = Object.keys(grp).sort();
+  if (!keys.length) return '<div style="color:var(--ink3);font-size:12px;padding:12px">belum ada rincian barang</div>';
+  return keys.map(function(k) {
+    var g = grp[k];
+    var rows = Object.keys(g.vars).sort().map(function(vk) {
+      var v = g.vars[vk];
+      var hp = v.qty ? Math.round(v.sub / v.qty) : 0;
+      return '<tr><td>' + _hsEsc(v.nama) + '</td><td class="r">' + v.qty + '</td>' +
+        '<td class="r">' + fmtRpFull(hp) + '</td><td class="r">' + fmtRpFull(v.sub) + '</td></tr>';
+    }).join('');
+    return '<div class="hs-nota">' +
+      '<div class="hs-nota-head" style="cursor:default"><div><div class="hs-nota-hari">' + _hsEsc(g.nama) + '</div></div></div>' +
+      '<table class="hs-nota-tbl"><thead><tr><th>SKU Variasi</th><th class="r">Qty</th><th class="r">Harga/pc</th><th class="r">Subtotal</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody>' +
+      '<tfoot><tr><td>Total</td><td class="r">' + g.qty + '</td><td></td><td class="r">' + fmtRpFull(g.sub) + '</td></tr></tfoot></table>' +
+    '</div>';
+  }).join('');
 }
 function hsBonGrupClose() {
   var ov = document.getElementById('hs-bongrp-overlay');
