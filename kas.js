@@ -2297,6 +2297,7 @@ function kasShowForm() {
     }
     document.getElementById('kas-jrn-nominal').value = result;
     document.getElementById('kas-jrn-tipe').value = _brimoTipe;
+    window._kasTipeAktif = _brimoTipe;
     var tglEl = document.getElementById('kas-jrn-tgl');
     if (tglEl && !tglEl.value) {
       var now = new Date();
@@ -2804,7 +2805,7 @@ function kasTenorTgl(tglStr, i) {      // tanggal angsuran ke-i (i mulai 0), har
 function kasTenorRefresh() {
   var wrap = document.getElementById('kas-tenor-wrap');
   if (!wrap) return;
-  var tipe = (document.getElementById('kas-jrn-tipe') || {}).value;
+  var tipe = (document.getElementById('kas-jrn-tipe') || {}).value || window._kasTipeAktif || '';
   var akunK = _kasAkunMap[(document.getElementById('kas-jrn-akun-kredit') || {}).value];
   var bisa = tipe === 'keluar' && akunK && akunK.kelompok === 'kewajiban' && parseInt(akunK.jatuh_tempo_tgl, 10) > 0;
   wrap.style.display = bisa ? '' : 'none';
@@ -2870,7 +2871,7 @@ var _kasHutang = _kasHutangBaru();
 function kasHutangRefresh() {
   var wrap = document.getElementById('kas-hutang-wrap');
   if (!wrap) return;
-  var tipe = (document.getElementById('kas-jrn-tipe') || {}).value;
+  var tipe = (document.getElementById('kas-jrn-tipe') || {}).value || window._kasTipeAktif || '';
   var akunD = _kasAkunMap[document.getElementById('kas-jrn-akun-debit').value];
   var aktif = tipe === 'keluar' && !window.ZENOT_PRIBADI && !!akunD && (akunFlag(akunD, 'hutang_barang') || !!_kasJenisHutangBon(akunD)) && typeof hsMuatHutangAktif === 'function';
   wrap.style.display = aktif ? '' : 'none';
