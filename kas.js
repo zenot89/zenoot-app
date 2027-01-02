@@ -2874,7 +2874,7 @@ function kasHutangRefresh() {
   if (!wrap) return;
   var tipe = (document.getElementById('kas-jrn-tipe') || {}).value;
   var akunD = _kasAkunMap[document.getElementById('kas-jrn-akun-debit').value];
-  var aktif = tipe === 'keluar' && !window.ZENOT_PRIBADI && !!akunD && (akunFlag(akunD, 'hutang_barang') || akunFlag(akunD, 'hutang_dropship') || akunFlag(akunD, 'hutang_po')) && typeof hsMuatHutangAktif === 'function';
+  var aktif = tipe === 'keluar' && !window.ZENOT_PRIBADI && !!akunD && (akunFlag(akunD, 'hutang_barang') || !!_kasJenisHutangBon(akunD)) && typeof hsMuatHutangAktif === 'function';
   wrap.style.display = aktif ? '' : 'none';
   if (!aktif) return;
   var st = _kasHutang;
@@ -2887,12 +2887,24 @@ function kasHutangRefresh() {
     .catch(function(e) { st.grup = []; st.galat = e.message || String(e); })
     .then(function() { st.memuat = false; st.siap = true; if (_kasHutang === st) kasHutangRender(); });
 }
+// Jenis hutang bon dari akun debit: 'ds' (Hutang Dropship) | 'po' (Hutang P.O) | null.
+// Saklar jenis dicek dulu; kalau belum dicentang, nama akun kewajiban dipakai (mis. "Hutang Dropship", "HUTANG PO").
+function _kasJenisHutangBon(akun) {
+  if (!akun) return null;
+  if (akunFlag(akun, 'hutang_dropship')) return 'ds';
+  if (akunFlag(akun, 'hutang_po')) return 'po';
+  if (String(akun.kelompok || '').trim().toLowerCase() !== 'kewajiban') return null;
+  var n = String(akun.nama || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (/dropship/.test(n)) return 'ds';
+  if (/^hutang p\.?o\b/.test(n)) return 'po';
+  return null;
+}
 // Hutang Dropship / Hutang P.O: bon disaring sesuai jenis akun debit. Akun Hutang Barang biasa = semua bon.
 function _kasHutangGrupAktif() {
   var st = _kasHutang;
   var el = document.getElementById('kas-jrn-akun-debit');
   var akunD = el ? _kasAkunMap[el.value] : null;
-  var mode = akunFlag(akunD, 'hutang_dropship') ? 'ds' : (akunFlag(akunD, 'hutang_po') ? 'po' : 'semua');
+  var mode = _kasJenisHutangBon(akunD) || 'semua';
   if (mode === 'semua') return st.grup;
   return st.grup.map(function(g) {
     var bons = g.bons.filter(function(x) { var ds = _hsBonIsOtomatis(x.bon); return mode === 'ds' ? ds : !ds; });
