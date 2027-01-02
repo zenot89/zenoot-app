@@ -5668,30 +5668,35 @@ async function hsSimpanBayarGabungan() {
 
   var supBayar = _hsSupplierList.find(function(x) { return x.id === supplierId; });
   try {
-    var terbayar = 0;
     var alokasi = hsAlokasiBayar(bons.map(function(x) { return { id: x.id, sisa: _hsSisaBon(x).sisa }; }), nominal);
-    for (var i = 0; i < alokasi.bagian.length; i++) {
-      var al = alokasi.bagian[i];
-      var b = bons.find(function(x) { return x.id === al.id; });
-      // Jurnal DULU, baru pembayaran bon: jurnal gagal → tidak ada yang tertulis; pembayaran gagal → jurnalnya dibatalkan.
-      var jr = await dbInsert('jurnal', {
-        tanggal: tanggal,
-        keterangan: 'Bayar hutang barang' + (supBayar ? ' ' + supBayar.nama : '') + (catatan ? ' — ' + catatan : ''),
-        referensi: b.no_nota || null,
-        tipe: 'keluar',
-        akun_debit_id: akunD,
-        akun_kredit_id: akunK,
-        nominal: al.bagian,
-        debit: al.bagian,
-        kredit: al.bagian,
-      });
-      try {
-        await hsCatatBayarBon(b.id, al.bagian, al.sisa, tanggal, akunK, catatan, jr[0].id);
-      } catch (e2) {
-        try { await dbDelete('jurnal', jr[0].id); } catch (e3) {}
-        throw e2;
+    var terbayar = alokasi.bagian.reduce(function(t, al) { return t + al.bagian; }, 0);
+    if (!terbayar) throw new Error('Nominal tidak bisa dialokasikan ke bon manapun.');
+    var noNota = alokasi.bagian.map(function(al) {
+      var b0 = bons.find(function(x) { return x.id === al.id; });
+      return b0 && b0.no_nota ? b0.no_nota : null;
+    }).filter(Boolean);
+    // SATU pembayaran = SATU baris jurnal (total). Tiap bon yang terbayar dicatat ke hutang_bayar dengan id jurnal yang sama.
+    var jr = await dbInsert('jurnal', {
+      tanggal: tanggal,
+      keterangan: 'Bayar hutang barang' + (supBayar ? ' ' + supBayar.nama : '') + (catatan ? ' — ' + catatan : ''),
+      referensi: noNota.length ? noNota.join(', ') : null,
+      tipe: 'keluar',
+      akun_debit_id: akunD,
+      akun_kredit_id: akunK,
+      nominal: terbayar,
+      debit: terbayar,
+      kredit: terbayar,
+    });
+    var jurnalId = jr[0].id;
+    try {
+      for (var i = 0; i < alokasi.bagian.length; i++) {
+        var al = alokasi.bagian[i];
+        var b = bons.find(function(x) { return x.id === al.id; });
+        await hsCatatBayarBon(b.id, al.bagian, al.sisa, tanggal, akunK, catatan, jurnalId);
       }
-      terbayar += al.bagian;
+    } catch (e2) {
+      try { await dbDelete('jurnal', jurnalId); } catch (e3) {}
+      throw e2;
     }
 
     hsCloseSheet('hs-sheet-bayar-gab');
