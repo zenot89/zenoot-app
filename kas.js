@@ -3325,11 +3325,12 @@ function _kasAkunTampil(r) {
 // ── Filter akun (hanya ikon Pribadi): sheet dari bawah berisi akun yang ada di jurnal periode ini; pilih satu → tabel hanya menampilkan akun itu ──
 let _kasFilterAkunId = null;
 // Mode urutan di sheet: 'semua' → 'income' (hanya akun pemasukan) → 'cost' (hanya akun pengeluaran) → balik 'semua'; selalu urut nominal terbesar → terkecil
-let _kasFilterMode = 'semua';
+let _kasFilterMode = 'kas';
 const _KAS_FILTER_MODE = {
-  semua:  { label: 'Semua',  ikon: 'ti-list',            warna: 'var(--ink)',    next: 'income' },
-  income: { label: 'Income', ikon: 'ti-arrow-down-left', warna: 'var(--ok)',     next: 'cost' },
-  cost:   { label: 'Cost',   ikon: 'ti-arrow-up-right',  warna: 'var(--danger)', next: 'semua' }
+  kas:    { label: 'Kas & Bank', ikon: 'ti-wallet',          warna: 'var(--ok)',     next: 'income' },
+  income: { label: 'Income',     ikon: 'ti-arrow-down-left', warna: 'var(--ok)',     next: 'cost' },
+  cost:   { label: 'Cashout',    ikon: 'ti-arrow-up-right',  warna: 'var(--danger)', next: 'semua' },
+  semua:  { label: 'Semua',      ikon: 'ti-list',            warna: 'var(--ink)',    next: 'kas' }
 };
 function _kasFilterAkunIsi() {
   const rng = zpRange(_kasPer);
@@ -3345,14 +3346,16 @@ function _kasFilterAkunIsi() {
   const mode = _kasFilterMode;
   const list = Object.keys(per).map(k => {
     const x = per[k];
+    if (mode === 'kas') return akunIsKas(x.akun) ? { id: k, akun: x.akun, n: x.nm + x.nk, nom: x.keluar || x.masuk, keluar: !!x.keluar } : null;
     if (mode === 'income') return x.nm ? { id: k, akun: x.akun, n: x.nm, nom: x.masuk, keluar: false } : null;
     if (mode === 'cost')   return x.nk ? { id: k, akun: x.akun, n: x.nk, nom: x.keluar, keluar: true } : null;
     return { id: k, akun: x.akun, n: x.nm + x.nk, nom: x.keluar || x.masuk, keluar: !!x.keluar };
   }).filter(Boolean).sort((a, b) => b.nom - a.nom || String(a.akun.nama).localeCompare(String(b.akun.nama)));
   const jml = list.reduce((t, x) => t + x.n, 0);
-  const totMasuk = Object.keys(per).reduce((t, i) => t + per[i].masuk, 0), totKeluar = Object.keys(per).reduce((t, i) => t + per[i].keluar, 0);
+  const idsDipakai = Object.keys(per).filter(i => mode !== 'kas' || akunIsKas(per[i].akun));
+  const totMasuk = idsDipakai.reduce((t, i) => t + per[i].masuk, 0), totKeluar = idsDipakai.reduce((t, i) => t + per[i].keluar, 0);
   const m = _KAS_FILTER_MODE[mode];
-  const tombol = '<button onclick="kasFilterAkunMode(event)" title="Ganti tampilan: Semua → Income → Cost" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:96px;height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--ink4);background:var(--cream2);color:' + m.warna + ';font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex-shrink:0"><i class="ti ' + m.ikon + '" style="font-size:18px"></i>' + m.label + '</button>';
+  const tombol = '<button onclick="kasFilterAkunMode(event)" title="Ganti tampilan: Kas & Bank → Income → Cashout → Semua" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:96px;height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--ink4);background:var(--cream2);color:' + m.warna + ';font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex-shrink:0"><i class="ti ' + m.ikon + '" style="font-size:18px"></i>' + m.label + '</button>';
   const item = (id, ikon, nama, sub, kanan) => '<div onclick="kasFilterAkunPilih(\'' + id + '\')" style="display:flex;align-items:center;gap:12px;padding:10px 4px;cursor:pointer' + (String(id) === String(_kasFilterAkunId) ? ';font-weight:700' : '') + '">' + ikon +
     '<div style="flex:1;min-width:0"><div style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + nama + '</div><div style="font-size:12px;color:var(--ink3);font-weight:400">' + sub + '</div></div>' + (kanan || '') +
     (String(id) === String(_kasFilterAkunId) ? '<i class="ti ti-check"></i>' : '') + '</div>';
@@ -3363,7 +3366,7 @@ function _kasFilterAkunIsi() {
   const pct = v => pemasukan > 0 ? ' · ' + (v / pemasukan * 100).toFixed(1).replace('.', ',') + '% dari pemasukan' : '';
   const ringkas = mode === 'income' ? lbl('Total Income') + val(totMasuk, 'var(--ok)') + '<div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi</div>'
     : mode === 'cost' ? lbl('Total Cost') + val(totKeluar, 'var(--danger)') + '<div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi' + pct(totKeluar) + '</div>'
-    : lbl('Total Semua') + '<div style="display:flex;gap:14px;flex-wrap:wrap"><div style="font-size:16px;font-weight:800;color:var(--ok)">+' + fmtRpFull(totMasuk) + '</div><div style="font-size:16px;font-weight:800;color:var(--danger)">-' + fmtRpFull(totKeluar) + '</div></div><div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi</div>';
+    : lbl(mode === 'kas' ? 'Total Kas & Bank' : 'Total Semua') + '<div style="display:flex;gap:14px;flex-wrap:wrap"><div style="font-size:16px;font-weight:800;color:var(--ok)">+' + fmtRpFull(totMasuk) + '</div><div style="font-size:16px;font-weight:800;color:var(--danger)">-' + fmtRpFull(totKeluar) + '</div></div><div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi</div>';
   return '<div style="position:sticky;top:0;z-index:1;background:var(--cream);border-bottom:1px solid var(--ovl-0_06);display:flex;align-items:center;gap:12px;padding:12px 4px"><div style="flex:1;min-width:0">' + ringkas + '</div>' + tombol + '</div>' +
     list.map(x => item(x.id, _kasAkunIkonHtml(x.akun), x.akun.nama, x.n + ' transaksi', kananHtml(x))).join('');
 }
@@ -3374,7 +3377,8 @@ function kasFilterAkunMode(ev) {
   if (el) el.innerHTML = _kasFilterAkunIsi();
 }
 function kasFilterAkunOpen() {
-  _kasFilterMode = 'semua';
+  const isDesk = !!(window.matchMedia && window.matchMedia('(min-width: 768px)').matches);
+  _kasFilterMode = 'kas';
   let ov = document.getElementById('kas-filter-akun-ov');
   if (!ov) {
     ov = document.createElement('div');
@@ -3383,7 +3387,9 @@ function kasFilterAkunOpen() {
     ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
     document.body.appendChild(ov);
   }
-  ov.innerHTML = '<div id="kas-filter-akun-sheet" style="background:var(--cream);width:100%;max-width:520px;height:67vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease">' +
+  ov.style.alignItems = isDesk ? 'center' : 'flex-end';
+  ov.style.padding = isDesk ? '24px' : '0';
+  ov.innerHTML = '<div id="kas-filter-akun-sheet" style="background:var(--cream);width:100%;max-width:520px;height:' + (isDesk ? '80vh' : '67vh') + ';border-radius:' + (isDesk ? '18px' : '18px 18px 0 0') + ';display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease">' +
     '<div style="padding:8px 0 0"><div style="width:40px;height:4px;border-radius:2px;background:var(--ink4);margin:0 auto 10px"></div>' +
     '<div style="text-align:center;font-weight:700;font-size:15px;padding-bottom:10px;border-bottom:1px solid var(--ovl-0_06)">Filter Akun</div></div>' +
     '<div id="kas-filter-akun-list" style="flex:1;min-height:0;overflow-y:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom))">' + _kasFilterAkunIsi() + '</div></div>';
