@@ -3367,6 +3367,26 @@ function _kasFilterAkunIsi() {
   const ringkas = mode === 'income' ? lbl('Total Income') + val(totMasuk, 'var(--ok)') + '<div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi</div>'
     : mode === 'cost' ? lbl('Total Cost') + val(totKeluar, 'var(--danger)') + '<div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi' + pct(totKeluar) + '</div>'
     : lbl(mode === 'kas' ? 'Total Kas & Bank' : 'Total Semua') + '<div style="display:flex;gap:14px;flex-wrap:wrap"><div style="font-size:16px;font-weight:800;color:var(--ok)">+' + fmtRpFull(totMasuk) + '</div><div style="font-size:16px;font-weight:800;color:var(--danger)">-' + fmtRpFull(totKeluar) + '</div></div><div style="font-size:12px;color:var(--ink3)">' + jml + ' transaksi</div>';
+  if (mode === 'kas') {
+    // Saldo saat ini per akun kas/bank (seluruh periode, tidak ikut filter bulan) — hanya saldo, tanpa masuk/keluar
+    const saldoMap = {};
+    _kasJurnalAll.forEach(r => {
+      const nom = Number(r.nominal || r.debit || 0);
+      if (r.akun_debit_id != null) saldoMap[r.akun_debit_id] = (saldoMap[r.akun_debit_id] || 0) + nom;
+      if (r.akun_kredit_id != null) saldoMap[r.akun_kredit_id] = (saldoMap[r.akun_kredit_id] || 0) - nom;
+    });
+    const kasList = Object.values(_kasAkunMap)
+      .filter(a => a && akunIsKas(a) && (!a.entitas || (a.entitas === 'pribadi') === (_kasBuku === 'pribadi')))
+      .map(a => ({ id: String(a.id), akun: a, saldo: saldoMap[a.id] || 0 }))
+      .sort((x, y) => y.saldo - x.saldo || String(x.akun.nama).localeCompare(String(y.akun.nama)));
+    const totSaldo = kasList.reduce((t, x) => t + x.saldo, 0);
+    const ringkasKas = '<div style="font-size:12px;color:var(--ink3);font-weight:600;letter-spacing:.3px;text-transform:uppercase">Total Saldo Kas &amp; Bank</div>' +
+      '<div style="font-size:20px;font-weight:800;color:' + (totSaldo < 0 ? 'var(--danger)' : 'var(--ok)') + ';line-height:1.25">' + fmtRpFull(totSaldo) + '</div>' +
+      '<div style="font-size:12px;color:var(--ink3)">' + kasList.length + ' akun</div>';
+    return '<div style="position:sticky;top:0;z-index:1;background:var(--cream);border-bottom:1px solid var(--ovl-0_06);display:flex;align-items:center;gap:12px;padding:12px 4px"><div style="flex:1;min-width:0">' + ringkasKas + '</div>' + tombol + '</div>' +
+      kasList.map(x => item(x.id, _kasAkunIkonHtml(x.akun), x.akun.nama, 'Saldo saat ini',
+        '<div style="font-size:14px;font-weight:700;color:' + (x.saldo < 0 ? 'var(--danger)' : 'var(--ink)') + ';flex-shrink:0">' + fmtRpFull(x.saldo) + '</div>')).join('');
+  }
   return '<div style="position:sticky;top:0;z-index:1;background:var(--cream);border-bottom:1px solid var(--ovl-0_06);display:flex;align-items:center;gap:12px;padding:12px 4px"><div style="flex:1;min-width:0">' + ringkas + '</div>' + tombol + '</div>' +
     list.map(x => item(x.id, _kasAkunIkonHtml(x.akun), x.akun.nama, x.n + ' transaksi', kananHtml(x))).join('');
 }
