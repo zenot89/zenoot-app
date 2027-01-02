@@ -2769,7 +2769,14 @@ async function hsBuildAndDeliverBonPDF(supplierId, logoDataUrl, urutan) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(HS_PDF_ABU_TUA[0], HS_PDF_ABU_TUA[1], HS_PDF_ABU_TUA[2]);
-  doc.text('JURNAL RE-STOCK', textX, 38);
+  // Judul ikut sumber bon: semua dropship otomatis (DS-…) → JURNAL DROP SHIP; semua bon PO → DATA P.O; campuran/manual → JURNAL RE-STOCK
+  var _adaDS = list.some(function(b) { return _hsBonIsOtomatis(b); });
+  var _adaPO = list.some(function(b) { return !!b.is_po; });
+  var _adaLain = list.some(function(b) { return !_hsBonIsOtomatis(b) && !b.is_po; });
+  var judulPdf = (_adaDS && !_adaPO && !_adaLain) ? 'JURNAL DROP SHIP'
+               : (_adaPO && !_adaDS && !_adaLain) ? 'DATA P.O'
+               : 'JURNAL RE-STOCK';
+  doc.text(judulPdf, textX, 38);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
@@ -2859,7 +2866,7 @@ async function hsBuildAndDeliverBonPDF(supplierId, logoDataUrl, urutan) {
   var fileName = 'BON ' + String(namaSup).toUpperCase().replace(/[\\\/:*?"<>|]+/g, '').trim() + ' ' + rentangNama + '.pdf';
 
   // Delivery: pratinjau dulu (Buka / Simpan / Bagikan). Promise selesai saat pratinjau ditutup → export semua supplier jalan satu per satu.
-  return _hsPdfTampilkan(doc, fileName, 'Jurnal Re-Stock · ' + namaSup, urutan);
+  return _hsPdfTampilkan(doc, fileName, judulPdf + ' · ' + namaSup, urutan);
 }
 
 // ─── PRATINJAU PDF (20 Des 2026) ──────────────────────────────
