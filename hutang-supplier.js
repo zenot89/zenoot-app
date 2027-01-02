@@ -2850,8 +2850,12 @@ async function hsBuildAndDeliverBonPDF(supplierId, logoDataUrl, urutan) {
     });
   }
 
-  var safeNama = namaSup.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-  var fileName = 'jurnal-restock-' + safeNama + '-' + tglExportStr + '.pdf';
+  // Nama file: BON <SUPPLIER> <tgl awal dd-mm> - <tgl akhir dd-mm-yyyy>.pdf  (contoh: BON MAGRA 26-12 - 02-01-2027.pdf)
+  var _isoList = list.map(function(b) { return String(b.tanggal || ''); }).filter(Boolean).sort();
+  var _ddmm = function(iso) { var p = iso.split('-'); return p[2] + '-' + p[1]; };
+  var _ddmmyyyy = function(iso) { var p = iso.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; };
+  var rentangNama = _isoList.length ? (_ddmm(_isoList[0]) + ' - ' + _ddmmyyyy(_isoList[_isoList.length - 1])) : tglExportStr;
+  var fileName = 'BON ' + String(namaSup).toUpperCase().replace(/[\\\/:*?"<>|]+/g, '').trim() + ' ' + rentangNama + '.pdf';
 
   // Delivery: pratinjau dulu (Buka / Simpan / Bagikan). Promise selesai saat pratinjau ditutup → export semua supplier jalan satu per satu.
   return _hsPdfTampilkan(doc, fileName, 'Jurnal Re-Stock · ' + namaSup, urutan);
